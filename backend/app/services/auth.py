@@ -1,0 +1,92 @@
+from __future__ import annotations
+import hashlib
+import hmac
+import secrets
+from datetime import datetime, timedelta, timezone
+from fastapi import Request
+from sqlalchemy.orm import Session
+from sqlalchemy import select
+from backend.app.core.config import settings
+from backend.app.core.errors import AppError
+from backend.app.core.utils import sha256_text
+from backend.app.models.entities import User, UserSession
+
+SESSION_COOKIE_NAME = "socproof_session"
+CSRF_HEADER_NAME = "X-CSRF-Token"
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 200_000)
+    return f"pbkdf2_sha256$200000${salt}${dk.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        alg, iters_s, salt, expected_hex = stored_hash.split("$", 3)
+        if alg != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), int(iters_s))
+        return hmac.compare_digest(dk.hex(), expected_hex)
+    except Exception:
+        return False
+
+
+def create_user_session(db: Session, user: User) -> tuple[str, str, datetime]:
+    raw_token = secrets.token_urlsafe(32)
+    csrf_token = secrets.token_urlsafe(24)
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.session_ttl_minutes)
+    sess = UserSession(
+        user_id=user.id,
+        session_hash=sha256_text(raw_token),
+        csrf_token_hash=sha256_text(csrf_token),
+        expires_at=expires_at,
+    )
+    db.add(sess)
+    db.commit()
+    return raw_token, csrf_token, expires_at
+
+
+def get_current_user_or_none(request: Request, db: Session) -> dict | None:
+    if not settings.auth_enabled:
+        return {
+            "id": "local-analyst",
+            "email": "local@socproof.invalid",
+            "display_name": "Local Analyst",
+            "role": "admin",
+            "auth_enabled": False,
+        }
+    raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not raw_token:
+        return None
+    sess = db.execute(
+        select(UserSession).where(UserSession.session_hash == sha256_text(raw_token))
+    ).scalar_one_or_none()
+    if not sess or sess.revoked_at is not None:
+        return None
+    exp = sess.expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp < datetime.now(timezone.utc):
+        return None
+    user = db.get(User, sess.user_id)
+    if not user or not user.is_active:
+        return None
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        csrf_hdr = request.headers.get(CSRF_HEADER_NAME) or ""
+        if not hmac.compare_digest(sha256_text(csrf_hdr), sess.csrf_token_hash):
+            raise AppError("PERMISSION_DENIED", "Missing or invalid CSRF token.", status_code=403)
+    return {
+        "id": user.id,
+        "email": user.email,
+        "display_name": user.display_name,
+        "role": user.role,
+        "auth_enabled": True,
+    }
+
+
+def require_auth(request: Request, db: Session) -> dict:
+    user = get_current_user_or_none(request, db)
+    if not user:
+        raise AppError("AUTHENTICATION_REQUIRED", "Authentication required.", status_code=401)
+    return user
