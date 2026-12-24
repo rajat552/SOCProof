@@ -12,6 +12,27 @@ def stable_json(obj: Any) -> str:
     return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+def check_json_depth(obj: Any, max_depth: int = 32) -> int:
+    """Validate that nested dicts/lists do not exceed max_depth levels."""
+    max_seen = 0
+    stack: list[tuple[Any, int]] = [(obj, 1 if isinstance(obj, (dict, list)) else 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > max_depth:
+            raise ValueError(f"JSON nesting depth exceeds maximum allowed ({max_depth}).")
+        if depth > max_seen:
+            max_seen = depth
+        if isinstance(cur, dict):
+            for val in cur.values():
+                if isinstance(val, (dict, list)):
+                    stack.append((val, depth + 1))
+        elif isinstance(cur, list):
+            for item in cur:
+                if isinstance(item, (dict, list)):
+                    stack.append((item, depth + 1))
+    return max_seen
+
+
 def normalize_whitespace(value: str) -> str:
     return re.sub(r"\s+", " ", value or "").strip()
 
