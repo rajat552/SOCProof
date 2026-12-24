@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     attack_snapshot_path: str = "./data/references/attack_snapshot_v20_1.json"
     max_upload_bytes: int = 2_000_000
     max_jsonl_records: int = 500
+    max_json_depth: int = 32
     raw_event_retention_days: int = 30
 
     model_provider: str = "mock"  # mock | openai_compatible
