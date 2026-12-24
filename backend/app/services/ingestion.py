@@ -1,24 +1,52 @@
 ﻿import json
+from pathlib import Path
 from typing import Any, Tuple
-from backend.app.core.utils import sha256_text, safe_lower
+from backend.app.core.config import settings
+from backend.app.core.utils import check_json_depth, sha256_text, safe_lower
+
+ALLOWED_UPLOAD_EXTENSIONS = {".json", ".jsonl", ".log", ".txt", ".csv"}
+
+
+def sanitize_filename(filename: str | None) -> str:
+    """Strip directory traversal and control characters using Path(filename).name."""
+    raw = (filename or "").replace("\x00", "").replace("\\", "/").strip()
+    if not raw:
+        return ""
+    return Path(raw).name.strip()
+
+
+def validate_upload_filename(filename: str | None) -> str:
+    """Validate uploaded filename against allowlisted extensions and return sanitized basename."""
+    safe_name = sanitize_filename(filename)
+    if not safe_name:
+        raise ValueError("Uploaded file must have a valid filename.")
+    ext = Path(safe_name).suffix.lower()
+    if ext not in ALLOWED_UPLOAD_EXTENSIONS:
+        raise ValueError(
+            f"Unsupported file extension '{ext or 'none'}'. Allowed extensions: {', '.join(sorted(ALLOWED_UPLOAD_EXTENSIONS))}."
+        )
+    return safe_name
 
 
 def _detect_source_type_name(name: str | None) -> str | None:
     if not name:
         return None
-    n = name.lower()
-    if n.endswith('.jsonl'):
-        return 'jsonl'
-    if n.endswith('.json'):
-        return 'json'
-    if n.endswith('.csv'):
-        return 'csv'
+    ext = Path(sanitize_filename(name)).suffix.lower()
+    if ext == ".jsonl":
+        return "jsonl"
+    if ext == ".json":
+        return "json"
+    if ext == ".csv":
+        return "csv"
+    if ext in (".log", ".txt"):
+        return "manual"
     return None
 
 
 def parse_raw_input(raw_input: str, source_type: str = "manual", filename: str | None = None) -> Tuple[list[dict], str]:
     """Parse raw input into a list of event dicts. Returns (events, detected_type)."""
-    detected = _detect_source_type_name(filename) or source_type or "manual"
+    safe_name = validate_upload_filename(filename) if filename else None
+    detected = _detect_source_type_name(safe_name) or source_type or "manual"
     text = (raw_input or "").strip()
     if not text:
         raise ValueError("Input is empty.")
@@ -41,6 +69,7 @@ def parse_raw_input(raw_input: str, source_type: str = "manual", filename: str |
                 obj = json.loads(line)
             except json.JSONDecodeError as e:
                 raise ValueError(f"Invalid JSONL at line {i}: {e.msg}") from e
+            check_json_depth(obj, max_depth=settings.max_json_depth)
             if not isinstance(obj, dict):
                 raise ValueError(f"JSONL line {i} must be a JSON object.")
             events.append(obj)
@@ -56,6 +85,8 @@ def parse_raw_input(raw_input: str, source_type: str = "manual", filename: str |
         if detected == "manual":
             return [{"message": text}], "manual"
         raise ValueError(f"Invalid JSON: {e.msg}") from e
+
+    check_json_depth(obj, max_depth=settings.max_json_depth)
 
     if isinstance(obj, list):
         if not obj:
