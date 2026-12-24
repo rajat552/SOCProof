@@ -6,8 +6,10 @@ from backend.app.core.db import get_db
 from backend.app.core.errors import api_response, AppError
 from backend.app.models.entities import BenchmarkSuite, BenchmarkCase, BenchmarkRun, BenchmarkCaseResult, AuditEvent
 from backend.app.schemas.common import BenchmarkRunRequest, BenchmarkSuiteCreate, BenchmarkCasesImportRequest
+from backend.app.services.auth import require_user_if_enabled
 from backend.app.services.benchmarks import run_benchmark_suite, freeze_suite
 from backend.app.services.exports import export_benchmark_run
+from backend.app.workers.runner import enqueue_benchmark_run_job, job_to_out
 
 router = APIRouter()
 
@@ -29,7 +31,10 @@ def _suite_to_out(s: BenchmarkSuite, case_count: int) -> dict:
 
 
 @router.get("/benchmarks/suites")
-def list_suites(db: Session = Depends(get_db)):
+def list_suites(
+    db: Session = Depends(get_db),
+    _user: dict = Depends(require_user_if_enabled),
+):
     suites = db.execute(select(BenchmarkSuite).order_by(desc(BenchmarkSuite.created_at))).scalars().all()
     data = []
     for s in suites:
@@ -39,7 +44,11 @@ def list_suites(db: Session = Depends(get_db)):
 
 
 @router.post("/benchmarks/suites")
-def create_suite(payload: BenchmarkSuiteCreate, db: Session = Depends(get_db)):
+def create_suite(
+    payload: BenchmarkSuiteCreate,
+    db: Session = Depends(get_db),
+    _user: dict = Depends(require_user_if_enabled),
+):
     s = BenchmarkSuite(
         name=payload.name.strip(),
         description=payload.description,
@@ -56,7 +65,11 @@ def create_suite(payload: BenchmarkSuiteCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/benchmarks/suites/{suite_id}")
-def get_suite(suite_id: str, db: Session = Depends(get_db)):
+def get_suite(
+    suite_id: str,
+    db: Session = Depends(get_db),
+    _user: dict = Depends(require_user_if_enabled),
+):
     s = db.get(BenchmarkSuite, suite_id)
     if not s:
         raise HTTPException(status_code=404, detail="Suite not found.")
@@ -83,7 +96,12 @@ def get_suite(suite_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/benchmarks/suites/{suite_id}/cases/import")
-def import_suite_cases(suite_id: str, payload: BenchmarkCasesImportRequest, db: Session = Depends(get_db)):
+def import_suite_cases(
+    suite_id: str,
+    payload: BenchmarkCasesImportRequest,
+    db: Session = Depends(get_db),
+    _user: dict = Depends(require_user_if_enabled),
+):
     s = db.get(BenchmarkSuite, suite_id)
     if not s:
         raise HTTPException(status_code=404, detail="Suite not found.")
@@ -111,7 +129,11 @@ def import_suite_cases(suite_id: str, payload: BenchmarkCasesImportRequest, db: 
 
 
 @router.post("/benchmarks/suites/{suite_id}/freeze")
-def freeze_benchmark_suite(suite_id: str, db: Session = Depends(get_db)):
+def freeze_benchmark_suite(
+    suite_id: str,
+    db: Session = Depends(get_db),
+    _user: dict = Depends(require_user_if_enabled),
+):
     s = db.get(BenchmarkSuite, suite_id)
     if not s:
         raise HTTPException(status_code=404, detail="Suite not found.")
@@ -124,25 +146,64 @@ def freeze_benchmark_suite(suite_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/benchmarks/runs")
-async def create_benchmark_run(payload: BenchmarkRunRequest, db: Session = Depends(get_db)):
+async def create_benchmark_run(
+    payload: BenchmarkRunRequest,
+    db: Session = Depends(get_db),
+    _user: dict = Depends(require_user_if_enabled),
+):
     suite = db.get(BenchmarkSuite, payload.suite_id)
     if not suite:
         raise HTTPException(status_code=404, detail="Suite not found.")
     if not suite.frozen:
         raise AppError("BENCHMARK_NOT_FROZEN", "Benchmark suite must be frozen before running.", status_code=400)
-    run = await run_benchmark_suite(db, suite, payload.provider, payload.model_name, payload.prompt_profile)
+
+    if payload.async_mode:
+        job, brun = enqueue_benchmark_run_job(
+            db,
+            suite,
+            payload.provider,
+            payload.model_name,
+            payload.prompt_profile,
+            idempotency_key=payload.idempotency_key,
+            base_url=payload.base_url,
+            api_key=payload.api_key,
+        )
+        return api_response({
+            **_run_out(brun),
+            "job_id": job.id,
+            "job": job_to_out(job),
+        })
+
+    run = await run_benchmark_suite(
+        db,
+        suite,
+        payload.provider,
+        payload.model_name,
+        payload.prompt_profile,
+        base_url=payload.base_url,
+        api_key=payload.api_key,
+    )
     return api_response(_run_out(run))
 
 
 @router.get("/benchmarks/runs")
-def list_benchmark_runs(db: Session = Depends(get_db), limit: int = 50, offset: int = 0):
+def list_benchmark_runs(
+    db: Session = Depends(get_db),
+    limit: int = 50,
+    offset: int = 0,
+    _user: dict = Depends(require_user_if_enabled),
+):
     runs = db.execute(select(BenchmarkRun).order_by(desc(BenchmarkRun.created_at)).limit(min(limit, 200)).offset(offset)).scalars().all()
     total = db.execute(select(func.count()).select_from(BenchmarkRun)).scalar() or 0
     return api_response([_run_out(r) for r in runs], total=total, limit=limit, offset=offset)
 
 
 @router.get("/benchmarks/runs/{run_id}")
-def get_benchmark_run(run_id: str, db: Session = Depends(get_db)):
+def get_benchmark_run(
+    run_id: str,
+    db: Session = Depends(get_db),
+    _user: dict = Depends(require_user_if_enabled),
+):
     r = db.get(BenchmarkRun, run_id)
     if not r:
         raise HTTPException(status_code=404, detail="Benchmark run not found.")
@@ -174,7 +235,12 @@ def get_benchmark_run(run_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/benchmarks/runs/{run_id}/export")
-def export_benchmark(run_id: str, format: str = "json", db: Session = Depends(get_db)):
+def export_benchmark(
+    run_id: str,
+    format: str = "json",
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_user_if_enabled),
+):
     r = db.get(BenchmarkRun, run_id)
     if not r:
         raise HTTPException(status_code=404, detail="Benchmark run not found.")
@@ -186,6 +252,7 @@ def export_benchmark(run_id: str, format: str = "json", db: Session = Depends(ge
             cases[c.id] = c
     content, media_type, filename = export_benchmark_run(r, results, cases, fmt=format)
     db.add(AuditEvent(
+        actor=user.get("display_name", "local-analyst"),
         action="benchmark_exported",
         entity_type="benchmark_run",
         entity_id=r.id,
@@ -205,6 +272,8 @@ def _run_out(r: BenchmarkRun) -> dict:
         "suite_id": r.suite_id,
         "provider": r.provider,
         "model_name": r.model_name,
+        "execution_mode": getattr(r, "execution_mode", "model_adapter"),
+        "is_simulated": getattr(r, "is_simulated", True),
         "prompt_profile": r.prompt_profile,
         "verifier_version": getattr(r, "verifier_version", "verifier-v1"),
         "attack_snapshot_version": getattr(r, "attack_snapshot_version", None),
