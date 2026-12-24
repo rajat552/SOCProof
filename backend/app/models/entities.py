@@ -24,6 +24,7 @@ class Analysis(Base):
     input_hash: Mapped[str] = mapped_column(String(64), index=True)
     language: Mapped[str] = mapped_column(String(16), default="en")
     data_classification: Mapped[str] = mapped_column(String(32), default="demo")
+    is_benchmark_internal: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     status: Mapped[str] = mapped_column(String(32), default="ready", index=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
@@ -59,6 +60,9 @@ class ModelRun(Base):
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     verifier_version: Mapped[str] = mapped_column(String(32), default="verifier-v1")
     attack_snapshot_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    verdict: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    remediation_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -103,6 +107,8 @@ class Finding(Base):
     requires_human_review: Mapped[bool] = mapped_column(Boolean, default=False)
     review_status: Mapped[str] = mapped_column(String(32), default="pending")  # pending|accepted|disputed
     reviewer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    trail_category: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    atlas_technique: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     run: Mapped["ModelRun"] = relationship(back_populates="findings")
@@ -171,6 +177,8 @@ class BenchmarkRun(Base):
     verifier_version: Mapped[str] = mapped_column(String(32), default="verifier-v1")
     attack_snapshot_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     suite_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    execution_mode: Mapped[str] = mapped_column(String(32), default="model_adapter")
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=True)
     status: Mapped[str] = mapped_column(String(32), default="running")
     total_cases: Mapped[int] = mapped_column(Integer, default=0)
     completed_cases: Mapped[int] = mapped_column(Integer, default=0)
@@ -209,6 +217,7 @@ class AttackSnapshot(Base):
     sha256: Mapped[str] = mapped_column(String(64))
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     object_count: Mapped[int] = mapped_column(Integer, default=0)
+    payload_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -222,7 +231,7 @@ class Job(Base):
     idempotency_key: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     attempt_count: Mapped[int] = mapped_column(Integer, default=0)
     max_attempts: Mapped[int] = mapped_column(Integer, default=3)
-    progress: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    progress: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
