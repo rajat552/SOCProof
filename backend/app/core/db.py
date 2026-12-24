@@ -20,17 +20,25 @@ def ensure_schema_columns() -> None:
         "analyses": [
             ("language", "VARCHAR(16) DEFAULT 'en'"),
             ("data_classification", "VARCHAR(32) DEFAULT 'demo'"),
+            ("is_benchmark_internal", "BOOLEAN DEFAULT FALSE"),
         ],
         "model_runs": [
             ("model_revision", "VARCHAR(128)"),
             ("prompt_sha256", "VARCHAR(64)"),
             ("input_sha256", "VARCHAR(64)"),
             ("output_sha256", "VARCHAR(64)"),
-            ("is_simulated", "BOOLEAN DEFAULT 1"),
+            ("is_simulated", "BOOLEAN DEFAULT TRUE"),
             ("provider_request_id", "VARCHAR(128)"),
             ("input_tokens", "INTEGER"),
             ("output_tokens", "INTEGER"),
             ("error_code", "VARCHAR(64)"),
+            ("verdict", "VARCHAR(16)"),
+            ("confidence", "FLOAT"),
+            ("remediation_json", "JSON"),
+        ],
+        "findings": [
+            ("trail_category", "VARCHAR(64)"),
+            ("atlas_technique", "VARCHAR(64)"),
         ],
         "benchmark_suites": [
             ("provenance_class", "VARCHAR(32) DEFAULT 'mixed'"),
@@ -47,6 +55,14 @@ def ensure_schema_columns() -> None:
             ("verifier_version", "VARCHAR(32) DEFAULT 'verifier-v1'"),
             ("attack_snapshot_version", "VARCHAR(64)"),
             ("suite_sha256", "VARCHAR(64)"),
+            ("execution_mode", "VARCHAR(32) DEFAULT 'model_adapter'"),
+            ("is_simulated", "BOOLEAN DEFAULT TRUE"),
+        ],
+        "attack_snapshots": [
+            ("payload_json", "JSON"),
+        ],
+        "jobs": [
+            ("progress", "INTEGER DEFAULT 0"),
         ],
     }
     insp = inspect(engine)
