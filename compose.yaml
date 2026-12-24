@@ -1,0 +1,60 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-socproof}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-socproof_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-socproof}
+    ports:
+      - "5432:5432"
+    volumes:
+      - socproof_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-socproof} -d $${POSTGRES_DB:-socproof}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: python:3.11-slim
+    working_dir: /app
+    restart: unless-stopped
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-dev-local-secret-change-me}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-socproof}:${POSTGRES_PASSWORD:-socproof_dev_password}@db:5432/${POSTGRES_DB:-socproof}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      ATTACK_SNAPSHOT_PATH: ./data/references/attack_snapshot_v20_1.json
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-mock}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      MODEL_NAME: ${MODEL_NAME:-mock-soc-analyst-v1}
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+    command: >
+      sh -c "pip install --no-cache-dir -e . psycopg2-binary &&
+             uvicorn backend.app.main:app --host 0.0.0.0 --port 8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    image: node:20-alpine
+    working_dir: /app/frontend
+    restart: unless-stopped
+    volumes:
+      - .:/app
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE: http://localhost:8000
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+    depends_on:
+      - backend
+
+volumes:
+  socproof_pgdata:
