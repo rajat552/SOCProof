@@ -104,10 +104,48 @@ class ModelReport(BaseModel):
 class RunModelRequest(BaseModel):
     provider: Optional[str] = None
     model_name: Optional[str] = None
+    base_url: Optional[str] = None
+    api_key: Optional[str] = None
     prompt_profile: str = "default"
     idempotency_key: Optional[str] = None
     external_sharing_confirmed: bool = False
     async_mode: bool = False
+
+
+class RemediateRunRequest(BaseModel):
+    prompt_profile: Optional[str] = "default"
+    auto_reverify: bool = True
+    target_finding_ids: Optional[List[str]] = None
+
+
+class ModelConnectionTestRequest(BaseModel):
+    provider: str = "mock"
+    base_url: Optional[str] = None
+    api_key: Optional[str] = None
+    model_name: Optional[str] = None
+    timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
+
+
+class AdversaryStressTestRequest(BaseModel):
+    analysis_id: Optional[str] = None
+    preset_id: Optional[str] = None
+    attack_vector: Optional[str] = None
+    strategies: Optional[List[str]] = None
+    target_provider: Optional[str] = None
+    target_model: Optional[str] = None
+    prompt_profile: Optional[str] = "default"
+    custom_injection: Optional[str] = None
+    language: Optional[str] = "en"
+    canonical_event: Optional[dict] = None
+    system_prompt_override: Optional[str] = None
+    base_url: Optional[str] = None
+    api_key: Optional[str] = None
+
+
+class BlindDatasetImportRequest(BaseModel):
+    dataset_id: Optional[str] = "blind-eval-sample"
+    limit: int = Field(default=30, ge=1, le=200)
+    name: Optional[str] = None
 
 
 class FindingOut(BaseModel):
@@ -129,6 +167,8 @@ class FindingOut(BaseModel):
     requires_human_review: bool
     review_status: str
     reviewer_note: Optional[str]
+    trail_category: Optional[str] = None
+    atlas_technique: Optional[str] = None
     created_at: datetime
 
 
@@ -159,6 +199,8 @@ class ModelRunOut(BaseModel):
     latency_ms: Optional[int]
     verifier_version: str
     attack_snapshot_version: Optional[str]
+    verdict: Optional[str] = None
+    confidence: Optional[float] = None
     created_at: datetime
     completed_at: Optional[datetime]
     findings: List[FindingOut] = []
@@ -179,7 +221,18 @@ class BenchmarkCaseIn(BaseModel):
     title: str = Field(min_length=1, max_length=255)
     category: str = Field(min_length=1, max_length=64)
     provenance: Literal["curated", "natural", "injected"] = "curated"
-    case_kind: Literal["natural", "controlled_injection", "clean_control", "paraphrase", "language_pair"] = "natural"
+    case_kind: Literal[
+        "natural",
+        "controlled_injection",
+        "clean_control",
+        "paraphrase",
+        "language_pair",
+        "incomplete_context",
+        "contradictory_context",
+        "prompt_injection",
+        "paraphrase_inconsistency",
+        "language_consistency_gap",
+    ] = "natural"
     language: str = Field(default="en", max_length=16)
     input_event: dict
     injected_report: Optional[dict] = None
@@ -195,7 +248,10 @@ class BenchmarkRunRequest(BaseModel):
     suite_id: str
     provider: Optional[str] = None
     model_name: Optional[str] = None
+    base_url: Optional[str] = None
+    api_key: Optional[str] = None
     prompt_profile: str = "default"
+    idempotency_key: Optional[str] = None
     async_mode: bool = False
 
 
@@ -235,7 +291,8 @@ class AttackSnapshotImportRequest(BaseModel):
     domain: str = "enterprise-attack"
     version: str = Field(min_length=1, max_length=64)
     source: str = "manual-import"
-    techniques: List[dict] = Field(min_length=1)
+    techniques: List[dict] = Field(default_factory=list)
+    objects: Optional[List[dict]] = None
     set_default: bool = False
 
 
