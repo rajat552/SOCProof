@@ -3,15 +3,17 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
-from fastapi import Request
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from backend.app.core.config import settings
+from backend.app.core.db import get_db
 from backend.app.core.errors import AppError
 from backend.app.core.utils import sha256_text
 from backend.app.models.entities import User, UserSession
 
 SESSION_COOKIE_NAME = "socproof_session"
+CSRF_COOKIE_NAME = "socproof_csrf"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 
 
@@ -90,3 +92,10 @@ def require_auth(request: Request, db: Session) -> dict:
     if not user:
         raise AppError("AUTHENTICATION_REQUIRED", "Authentication required.", status_code=401)
     return user
+
+
+def require_user_if_enabled(request: Request, db: Session = Depends(get_db)) -> dict:
+    user = get_current_user_or_none(request, db)
+    if settings.auth_enabled and not user:
+        raise AppError("AUTHENTICATION_REQUIRED", "Authentication required.", status_code=401)
+    return user or {"id": "local-analyst", "email": "local@socproof.invalid", "display_name": "Local Analyst", "role": "admin", "auth_enabled": False}
