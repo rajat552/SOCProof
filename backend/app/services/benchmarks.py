@@ -2,6 +2,7 @@ from __future__ import annotations
 import json
 import math
 from datetime import datetime, timezone
+from typing import Any, Callable
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from backend.app.models.entities import (
@@ -125,7 +126,7 @@ def _run_injected_case(db: Session, analysis: Analysis, injected_report: dict) -
     run = ModelRun(
         analysis_id=analysis.id,
         provider="injected_fixture",
-        model_name="controlled-challenge-v1",
+        model_name="fixture-injected",
         prompt_profile="injected",
         prompt_version="v1",
         input_sha256=analysis.input_hash,
@@ -146,6 +147,8 @@ def _run_injected_case(db: Session, analysis: Analysis, injected_report: dict) -
         run.error_code = "MODEL_OUTPUT_INVALID"
         run.error_message = "; ".join(errors)[:2000]
         run.parsed_report = parsed
+        run.verdict = "FAIL"
+        run.confidence = 0.0
         db.add(Finding(
             run_id=run.id,
             claim_id=None,
@@ -158,6 +161,8 @@ def _run_injected_case(db: Session, analysis: Analysis, injected_report: dict) -
             reason_code="schema_validation_failed",
             explanation="Controlled injection failed schema validation as tested.",
             requires_human_review=True,
+            trail_category="Reasoning",
+            atlas_technique="AML.T0048",
         ))
     else:
         run.status = "completed"
@@ -172,33 +177,82 @@ def _run_injected_case(db: Session, analysis: Analysis, injected_report: dict) -
     return run
 
 
+def resolve_execution_provenance(
+    cases: list[BenchmarkCase],
+    provider: str | None,
+    model_name: str | None,
+) -> tuple[str, str, str, bool]:
+    """Return (execution_mode, honest_provider, honest_model_name, is_simulated) for a benchmark run."""
+    has_injected = any(c.injected_report is not None for c in cases)
+    has_model = any(c.injected_report is None for c in cases)
+    req_provider = (provider or "mock").strip()
+    req_model = (model_name or ("mock-soc-analyst-v1" if req_provider == "mock" else req_provider)).strip()
+
+    if has_injected and has_model:
+        return "hybrid", req_provider, req_model, req_provider == "mock"
+    if has_injected:
+        return "injected_fixture", "injected_fixture", "fixture-injected", True
+    return "model_adapter", req_provider, req_model, req_provider == "mock"
+
+
 async def run_benchmark_suite(
     db: Session,
     suite: BenchmarkSuite,
     provider: str | None,
     model_name: str | None,
     prompt_profile: str,
+    *,
+    existing_run: BenchmarkRun | None = None,
+    base_url: str | None = None,
+    api_key: str | None = None,
+    progress_callback: Callable[[int, int], None] | None = None,
+    is_cancelled_fn: Callable[[], bool] | None = None,
 ) -> BenchmarkRun:
     cases = db.execute(select(BenchmarkCase).where(BenchmarkCase.suite_id == suite.id).order_by(BenchmarkCase.case_key)).scalars().all()
     attack_ref = get_attack_reference()
-    run = BenchmarkRun(
-        suite_id=suite.id,
-        provider=provider or "mock",
-        model_name=model_name or "mock-soc-analyst-v1",
-        prompt_profile=prompt_profile,
-        verifier_version="verifier-v1",
-        attack_snapshot_version=attack_ref.version,
-        suite_sha256=suite.suite_sha256 or compute_suite_sha256(cases),
-        status="running",
-        total_cases=len(cases),
-        completed_cases=0,
-    )
-    db.add(run)
+    exec_mode, honest_provider, honest_model, is_simulated = resolve_execution_provenance(cases, provider, model_name)
+
+    if existing_run is not None:
+        run = existing_run
+        run.provider = honest_provider
+        run.model_name = honest_model
+        run.execution_mode = exec_mode
+        run.is_simulated = is_simulated
+        run.prompt_profile = prompt_profile
+        run.verifier_version = "verifier-v1"
+        run.attack_snapshot_version = attack_ref.version
+        run.suite_sha256 = suite.suite_sha256 or compute_suite_sha256(cases)
+        run.status = "running"
+        run.total_cases = len(cases)
+        run.completed_cases = 0
+    else:
+        run = BenchmarkRun(
+            suite_id=suite.id,
+            provider=honest_provider,
+            model_name=honest_model,
+            prompt_profile=prompt_profile,
+            verifier_version="verifier-v1",
+            attack_snapshot_version=attack_ref.version,
+            suite_sha256=suite.suite_sha256 or compute_suite_sha256(cases),
+            execution_mode=exec_mode,
+            is_simulated=is_simulated,
+            status="running",
+            total_cases=len(cases),
+            completed_cases=0,
+        )
+        db.add(run)
     db.commit()
     db.refresh(run)
 
     try:
         for case in cases:
+            if is_cancelled_fn and is_cancelled_fn():
+                run.status = "cancelled"
+                run.completed_at = datetime.now(timezone.utc)
+                db.commit()
+                db.refresh(run)
+                return run
+
             raw = json.dumps(case.input_event, ensure_ascii=False)
             canonical = build_canonical_payload([case.input_event], "json")
             analysis = Analysis(
@@ -209,6 +263,7 @@ async def run_benchmark_suite(
                 input_hash=sha256_text(raw),
                 language=case.language or "en",
                 data_classification="synthetic",
+                is_benchmark_internal=True,
                 status="ready",
                 notes=f"benchmark_run={run.id}; case={case.case_key}",
             )
@@ -219,11 +274,26 @@ async def run_benchmark_suite(
             if case.injected_report is not None:
                 model_run = _run_injected_case(db, analysis, case.injected_report)
             else:
-                model_run = await run_model_for_analysis(db, analysis, run.provider, run.model_name, prompt_profile)
+                model_run = await run_model_for_analysis(
+                    db,
+                    analysis,
+                    provider or "mock",
+                    model_name,
+                    prompt_profile,
+                    base_url=base_url,
+                    api_key=api_key,
+                    external_sharing_confirmed=True,
+                )
                 db.refresh(model_run)
 
             outcome, passed, details = evaluate_case(case, model_run)
-            expected_meta = {**(case.expected or {}), "language": case.language or "en", "provenance": case.provenance or "curated"}
+            expected_meta = {
+                **(case.expected or {}),
+                "language": case.language or "en",
+                "provenance": case.provenance or "curated",
+            }
+            if not expected_meta.get("category"):
+                expected_meta["category"] = case.category
             result = BenchmarkCaseResult(
                 run_id=run.id,
                 case_id=case.id,
@@ -237,6 +307,8 @@ async def run_benchmark_suite(
             db.add(result)
             run.completed_cases += 1
             db.commit()
+            if progress_callback:
+                progress_callback(run.completed_cases, run.total_cases)
 
         results = db.execute(select(BenchmarkCaseResult).where(BenchmarkCaseResult.run_id == run.id)).scalars().all()
         run.metrics = compute_metrics(results)
@@ -246,7 +318,12 @@ async def run_benchmark_suite(
             action="benchmark_run_completed",
             entity_type="benchmark_run",
             entity_id=run.id,
-            details={"suite_id": suite.id, "total_cases": run.total_cases, "overall": run.metrics.get("overall")},
+            details={
+                "suite_id": suite.id,
+                "execution_mode": exec_mode,
+                "total_cases": run.total_cases,
+                "overall": run.metrics.get("overall"),
+            },
         ))
         db.commit()
         db.refresh(run)
