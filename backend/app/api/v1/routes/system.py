@@ -5,7 +5,9 @@ from backend.app.core.db import get_db
 from backend.app.core.config import settings
 from backend.app.core.errors import api_response
 from backend.app.integrations.attack.loader import get_attack_reference
-from backend.app.integrations.models.adapter import list_configured_models
+from backend.app.integrations.models.adapter import list_configured_models, test_model_connection
+from backend.app.schemas.common import ModelConnectionTestRequest
+from backend.app.services.auth import require_user_if_enabled
 
 router = APIRouter()
 
@@ -63,6 +65,7 @@ def config():
         "auth_enabled": settings.auth_enabled,
         "max_upload_bytes": settings.max_upload_bytes,
         "max_jsonl_records": settings.max_jsonl_records,
+        "max_json_depth": settings.max_json_depth,
         "raw_event_retention_days": settings.raw_event_retention_days,
     })
 
@@ -70,3 +73,23 @@ def config():
 @router.get("/models")
 def get_models():
     return api_response(list_configured_models())
+
+
+@router.post("/system/models/test")
+async def test_system_model_connection(
+    payload: ModelConnectionTestRequest,
+    _user: dict = Depends(require_user_if_enabled),
+):
+    res = await test_model_connection(
+        provider=payload.provider,
+        model_name=payload.model_name,
+        base_url=payload.base_url,
+        api_key=payload.api_key,
+        timeout_seconds=payload.timeout_seconds,
+    )
+    message = (
+        f"Connected to {res.get('provider')}/{res.get('model_name')} ({res.get('status')})."
+        if res.get("ok")
+        else (res.get("error") or "Model connection failed.")
+    )
+    return api_response({**res, "message": message})
