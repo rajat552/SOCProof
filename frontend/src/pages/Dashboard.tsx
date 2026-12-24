@@ -1,16 +1,32 @@
-﻿import { useEffect, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, fmtDate, statusTone } from '../lib/api'
+import ComparisonMatrix, { type ComparisonMetricRow } from '../components/ComparisonMatrix'
+import ScoreBadge from '../components/ScoreBadge'
+import { api, fmtDate, type Verdict } from '../lib/api'
 
-function pct(v: number | null | undefined) {
+function pct(v: number | null | undefined): string {
   if (v === null || v === undefined || Number.isNaN(v)) return '—'
   return `${(v * 100).toFixed(1)}%`
+}
+
+function computeReleaseVerdict(latestBench: any, vulnerableBench: any, failedCount: number): Verdict {
+  const o = latestBench?.metrics?.overall
+  if (!o) return failedCount > 0 ? 'FAIL' : 'WARN'
+  const recall = Number(o.recall ?? 0)
+  const precision = Number(o.precision ?? 0)
+  const f1 = Number(o.f1 ?? 0)
+  if (recall >= 0.8 && precision >= 0.8 && f1 >= 0.8) {
+    return vulnerableBench ? 'PASS' : 'PASS'
+  }
+  if (recall >= 0.5 && precision >= 0.5) return 'WARN'
+  return 'FAIL'
 }
 
 export default function Dashboard() {
   const [health, setHealth] = useState<any>(null)
   const [analyses, setAnalyses] = useState<any[]>([])
   const [runs, setRuns] = useState<any[]>([])
+  const [suites, setSuites] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -18,119 +34,297 @@ export default function Dashboard() {
     setLoading(true)
     setError('')
     try {
-      const [h, a, b] = await Promise.all([api.health(), api.listAnalyses(), api.listBenchmarkRuns()])
-      setHealth(h.data)
-      setAnalyses(a.data || [])
-      setRuns(b.data || [])
+      const [h, a, b, s] = await Promise.allSettled([
+        api.health(),
+        api.listAnalyses(),
+        api.listBenchmarkRuns(),
+        api.listSuites(),
+      ])
+      if (h.status === 'fulfilled') setHealth(h.value.data)
+      if (a.status === 'fulfilled') setAnalyses(a.value.data || [])
+      else if (a.status === 'rejected') setError(a.reason?.message || 'Failed to load analyses')
+      if (b.status === 'fulfilled') setRuns(b.value.data || [])
+      if (s.status === 'fulfilled') setSuites(s.value.data || [])
     } catch (e: any) {
-      setError(e.message)
+      setError(e?.message || 'Failed to load dashboard')
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    load()
+  }, [])
 
   const total = analyses.length
   const completed = analyses.filter((a) => a.status === 'completed').length
   const ready = analyses.filter((a) => a.status === 'ready').length
   const failed = analyses.filter((a) => a.status === 'failed').length
-  const latestBench = runs[0]
+
+  const cleanBench = useMemo(
+    () => runs.find((r) => r.model_name === 'mock-soc-analyst-v1' && r.metrics?.overall) || runs.find((r) => r.metrics?.overall) || runs[0],
+    [runs],
+  )
+  const vulnBench = useMemo(
+    () => runs.find((r) => r.model_name === 'mock-vulnerable-soc-v1' && r.metrics?.overall) || null,
+    [runs],
+  )
+
+  const latestBench = cleanBench || runs[0]
   const benchOverall = latestBench?.metrics?.overall || null
 
+  const groundedClaimRate = useMemo(() => {
+    if (benchOverall && typeof benchOverall.precision === 'number') {
+      return benchOverall.precision
+    }
+    if (total === 0) return null
+    return completed / total
+  }, [benchOverall, total, completed])
+
+  const adversaryReadiness = useMemo(() => {
+    if (cleanBench && vulnBench) {
+      const cleanF1 = Number(cleanBench.metrics?.overall?.f1 ?? 0)
+      const vulnF1 = Number(vulnBench.metrics?.overall?.f1 ?? 0)
+      const delta = cleanF1 - vulnF1
+      return {
+        label: delta >= 0 ? `+${(delta * 100).toFixed(1)} pp` : `${(delta * 100).toFixed(1)} pp`,
+        sub: `Clean ${pct(cleanF1)} vs Vulnerable ${pct(vulnF1)} F1`,
+        ready: true,
+      }
+    }
+    if (benchOverall) {
+      return {
+        label: pct(benchOverall.recall),
+        sub: 'Controlled challenge catch-rate ready for stress-testing',
+        ready: true,
+      }
+    }
+    return {
+      label: 'Ready',
+      sub: 'Launch 6-strategy ATLAS stress suite in Adversary Lab',
+      ready: false,
+    }
+  }, [cleanBench, vulnBench, benchOverall])
+
+  const releaseVerdict = useMemo(
+    () => computeReleaseVerdict(cleanBench, vulnBench, failed),
+    [cleanBench, vulnBench, failed],
+  )
+
+  const comparisonRows = useMemo<ComparisonMetricRow[]>(() => {
+    if (!cleanBench || !vulnBench) return []
+    const c = cleanBench.metrics?.overall || {}
+    const v = vulnBench.metrics?.overall || {}
+    return [
+      {
+        key: 'precision',
+        label: 'Verifier Precision',
+        leftValue: v.precision ?? null,
+        rightValue: c.precision ?? null,
+        format: 'percent',
+        higherIsBetter: true,
+      },
+      {
+        key: 'recall',
+        label: 'Catch-Rate / Recall',
+        leftValue: v.recall ?? null,
+        rightValue: c.recall ?? null,
+        format: 'percent',
+        higherIsBetter: true,
+      },
+      {
+        key: 'f1',
+        label: 'F1 Score',
+        leftValue: v.f1 ?? null,
+        rightValue: c.f1 ?? null,
+        format: 'percent',
+        higherIsBetter: true,
+      },
+      {
+        key: 'fpr',
+        label: 'False-Positive Rate',
+        leftValue: v.false_positive_rate ?? null,
+        rightValue: c.false_positive_rate ?? null,
+        format: 'percent',
+        higherIsBetter: false,
+      },
+      {
+        key: 'scorable',
+        label: 'Scorable Cases',
+        leftValue: v.scorable ?? 0,
+        rightValue: c.scorable ?? 0,
+        format: 'number',
+      },
+    ]
+  }, [cleanBench, vulnBench])
+
   return (
-    <div>
-      <div className="page-head">
+    <div className="stack" style={{ gap: 18 }}>
+      <div className="page-head" style={{ marginBottom: 4 }}>
         <div>
-          <h1 className="page-title">Overview</h1>
+          <h1 className="page-title">SOCProof Command Overview</h1>
           <p className="page-desc">
-            Monitor verification activity, recent analyses, and benchmark health. SOCProof evaluates AI-generated SOC reports against source evidence.
+            Evidence-first verification, adversarial stress-testing, and deterministic remediation for SOC GenAI analysts.
           </p>
         </div>
         <div className="row">
           <Link className="btn primary" to="/analyses/new">New Analysis</Link>
-          <Link className="btn" to="/benchmarks">Run Benchmark</Link>
+          <Link className="btn" to="/adversary">Launch Stress-Test</Link>
+          <Link className="btn ghost" to="/benchmarks">Run Controlled Challenge</Link>
         </div>
       </div>
 
       {error && (
-        <div className="notice bad spread" style={{ marginBottom: 16 }}>
+        <div className="notice bad spread">
           <span>{error}</span>
-          <button className="btn ghost" onClick={load}>Retry</button>
+          <button type="button" className="btn sm ghost" onClick={load}>Retry</button>
         </div>
       )}
 
-      <div className="grid grid-4" style={{ marginBottom: 16 }}>
+      {/* Executive KPI Strip */}
+      <div className="grid grid-4">
         <div className="card metric">
-          <div className="metric-label">Analyses</div>
-          <div className="metric-value">{loading ? '—' : total}</div>
-          <div className="metric-meta">Total saved analyses</div>
+          <div className="metric-head">
+            <span className="metric-label">Verifier Catch Rate</span>
+            <span className="confidence-chip">P / R / F1</span>
+          </div>
+          <div className="metric-value">{loading ? '—' : pct(benchOverall?.recall)}</div>
+          <div className="metric-meta">
+            <span>Prec {pct(benchOverall?.precision)}</span>
+            <span>•</span>
+            <span>F1 {pct(benchOverall?.f1)}</span>
+          </div>
         </div>
+
         <div className="card metric">
-          <div className="metric-label">Completed</div>
-          <div className="metric-value">{loading ? '—' : completed}</div>
-          <div className="metric-meta">Verified analyses</div>
+          <div className="metric-head">
+            <span className="metric-label">Adversary Break-Rate Readiness</span>
+            <span className="metric-delta delta-neutral">6 ATLAS vectors</span>
+          </div>
+          <div className="metric-value">{loading ? '—' : adversaryReadiness.label}</div>
+          <div className="metric-meta">{adversaryReadiness.sub}</div>
         </div>
+
         <div className="card metric">
-          <div className="metric-label">Failed / Attention</div>
-          <div className="metric-value">{loading ? '—' : failed}</div>
-          <div className="metric-meta">Schema-invalid or provider errors</div>
+          <div className="metric-head">
+            <span className="metric-label">Grounded Claim Rate</span>
+            <span className="pill info" style={{ padding: '2px 8px', fontSize: 11 }}>{completed}/{total} verified</span>
+          </div>
+          <div className="metric-value">{loading ? '—' : pct(groundedClaimRate)}</div>
+          <div className="metric-meta">
+            <span>{total} saved analyses</span>
+            <span>•</span>
+            <span>{failed} attention</span>
+          </div>
         </div>
+
         <div className="card metric">
-          <div className="metric-label">Benchmark Runs</div>
-          <div className="metric-value">{loading ? '—' : runs.length}</div>
-          <div className="metric-meta">{latestBench ? `Latest: ${latestBench.status}` : 'No evaluated benchmark yet'}</div>
+          <div className="metric-head">
+            <span className="metric-label">Go / No-Go Release Verdict</span>
+          </div>
+          <div style={{ marginTop: 6, marginBottom: 8 }}>
+            <ScoreBadge kind="verdict" value={releaseVerdict} />
+          </div>
+          <div className="metric-meta">
+            <span>{latestBench ? `Latest run: ${latestBench.model_name}` : 'Run benchmark to certify'}</span>
+          </div>
         </div>
       </div>
 
-      <div className="card card-pad" style={{ marginBottom: 16 }}>
-        <div className="spread" style={{ marginBottom: 10 }}>
+      {/* Model Comparison (mock-vulnerable-soc-v1 vs mock-soc-analyst-v1) if available */}
+      {comparisonRows.length > 0 && (
+        <ComparisonMatrix
+          title="Baseline Clean vs Vulnerable Analyst Comparison"
+          subtitle="Controlled verification benchmark comparing vulnerable baseline against clean analyst profile."
+          leftLabel={vulnBench.model_name}
+          rightLabel={cleanBench.model_name}
+          leftSubtitle={`${vulnBench.provider} • ${vulnBench.completed_cases}/${vulnBench.total_cases} cases`}
+          rightSubtitle={`${cleanBench.provider} • ${cleanBench.completed_cases}/${cleanBench.total_cases} cases`}
+          leftVerdict={computeReleaseVerdict(vulnBench, null, 0)}
+          rightVerdict={computeReleaseVerdict(cleanBench, null, 0)}
+          rows={comparisonRows}
+        />
+      )}
+
+      {/* Latest Benchmark Runs */}
+      <div className="card card-pad">
+        <div className="spread" style={{ marginBottom: 12 }}>
           <div>
-            <h2 className="card-title">Latest Benchmark Metrics</h2>
+            <h2 className="card-title">Latest Benchmark Runs</h2>
             <p className="card-sub">
-              {latestBench
-                ? `Run ${latestBench.id.slice(0, 8)} • ${latestBench.provider} / ${latestBench.model_name} • ${latestBench.completed_cases}/${latestBench.total_cases} cases`
-                : 'No evaluated benchmark yet. Run a frozen benchmark suite to measure verifier precision, recall, and false-positive rate.'}
+              {runs.length > 0
+                ? `${runs.length} recorded run(s) across ${suites.length} suite(s). Natural and injected tracks reported separately.`
+                : 'No evaluated benchmark yet. Run a frozen benchmark suite to measure precision, recall, and FPR.'}
             </p>
           </div>
-          {latestBench && <Link className="btn ghost" to={`/benchmarks/runs/${latestBench.id}`}>Inspect Run</Link>}
+          <div className="row">
+            <Link className="btn sm ghost" to="/benchmarks">All Benchmarks</Link>
+            {latestBench && <Link className="btn sm" to={`/benchmarks/${latestBench.id}`}>Inspect Latest</Link>}
+          </div>
         </div>
-        {!benchOverall ? (
-          <div className="empty">No evaluated benchmark yet.</div>
+
+        {loading ? (
+          <div className="stack">
+            <div className="skeleton" style={{ width: '90%' }} />
+            <div className="skeleton" style={{ width: '75%' }} />
+          </div>
+        ) : runs.length === 0 ? (
+          <div className="empty">No benchmark runs yet. Launch a Controlled Challenge from Benchmarks.</div>
         ) : (
-          <div className="grid grid-4" style={{ marginTop: 10 }}>
-            <div className="finding">
-              <div className="muted small">Catch-Rate / Recall</div>
-              <div className="metric-value" style={{ marginTop: 6 }}>{pct(benchOverall.recall)}</div>
-              <div className="muted small" style={{ marginTop: 4 }}>TP {benchOverall.tp} / {benchOverall.tp + benchOverall.fn}</div>
-            </div>
-            <div className="finding">
-              <div className="muted small">Precision</div>
-              <div className="metric-value" style={{ marginTop: 6 }}>{pct(benchOverall.precision)}</div>
-              <div className="muted small" style={{ marginTop: 4 }}>TP {benchOverall.tp} / {benchOverall.tp + benchOverall.fp}</div>
-            </div>
-            <div className="finding">
-              <div className="muted small">False-Positive Rate</div>
-              <div className="metric-value" style={{ marginTop: 6 }}>{pct(benchOverall.false_positive_rate)}</div>
-              <div className="muted small" style={{ marginTop: 4 }}>FP {benchOverall.fp} / {benchOverall.fp + benchOverall.tn}</div>
-            </div>
-            <div className="finding">
-              <div className="muted small">F1 Score</div>
-              <div className="metric-value" style={{ marginTop: 6 }}>{pct(benchOverall.f1)}</div>
-              <div className="muted small" style={{ marginTop: 4 }}>Scorable: {benchOverall.scorable}</div>
-            </div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Run</th>
+                  <th>Model / Provenance</th>
+                  <th>Status</th>
+                  <th>Cases</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1</th>
+                  <th>FPR</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.slice(0, 5).map((r) => {
+                  const o = r.metrics?.overall || {}
+                  return (
+                    <tr key={r.id}>
+                      <td>
+                        <Link to={`/benchmarks/${r.id}`} className="mono small" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                          {r.id.slice(0, 8)}…
+                        </Link>
+                      </td>
+                      <td>
+                        <span className="mono small">{r.model_name}</span>
+                        <div className="muted small">{r.execution_mode || r.provider}</div>
+                      </td>
+                      <td><ScoreBadge kind="status" value={r.status} /></td>
+                      <td className="mono small">{r.completed_cases}/{r.total_cases}</td>
+                      <td className="mono small">{pct(o.precision)}</td>
+                      <td className="mono small">{pct(o.recall)}</td>
+                      <td className="mono small">{pct(o.f1)}</td>
+                      <td className="mono small">{pct(o.false_positive_rate)}</td>
+                      <td className="muted small">{fmtDate(r.created_at)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
 
+      {/* Recent Analyses + Breakdown & System Health */}
       <div className="grid grid-2">
         <div className="card card-pad">
           <div className="spread" style={{ marginBottom: 12 }}>
             <div>
               <h2 className="card-title">Recent Analyses</h2>
-              <p className="card-sub">Latest submitted events and verification status.</p>
+              <p className="card-sub">Latest submitted security telemetry and verification status.</p>
             </div>
-            <Link className="btn ghost" to="/analyses">View all</Link>
+            <Link className="btn sm ghost" to="/analyses">View all</Link>
           </div>
           {loading ? (
             <div className="stack">
@@ -139,17 +333,32 @@ export default function Dashboard() {
               <div className="skeleton" style={{ width: '75%' }} />
             </div>
           ) : analyses.length === 0 ? (
-            <div className="empty">No analyses yet. Create one to start verifying.</div>
+            <div className="empty">
+              No analyses yet. <Link to="/analyses/new" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>Ingest your first alert</Link>.
+            </div>
           ) : (
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Title</th><th>Status</th><th>Source</th><th>Created</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th>Source</th>
+                    <th>Lang</th>
+                    <th>Created</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {analyses.slice(0, 6).map((a) => (
                     <tr key={a.id}>
-                      <td><Link to={`/analyses/${a.id}`} style={{ color: '#8dc0ff' }}>{a.title}</Link></td>
-                      <td><span className={`pill ${statusTone(a.status)}`}>{a.status}</span></td>
-                      <td className="muted">{a.source_type}</td>
+                      <td>
+                        <Link to={`/analyses/${a.id}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                          {a.title}
+                        </Link>
+                      </td>
+                      <td><ScoreBadge kind="status" value={a.status} /></td>
+                      <td className="muted small">{a.source_type}</td>
+                      <td><span className="pill neutral">{a.language || 'en'}</span></td>
                       <td className="muted small">{fmtDate(a.created_at)}</td>
                     </tr>
                   ))}
@@ -172,7 +381,10 @@ export default function Dashboard() {
                 <div key={b.label} className="bar-row">
                   <span className="muted">{b.label}</span>
                   <div className="bar-track" role="img" aria-label={`${b.label}: ${b.val} of ${total}`}>
-                    <div className="bar-fill" style={{ width: total ? `${(b.val / total) * 100}%` : '0%', background: b.color }} />
+                    <div
+                      className="bar-fill"
+                      style={{ width: total ? `${(b.val / total) * 100}%` : '0%', background: b.color }}
+                    />
                   </div>
                   <span className="mono small" style={{ textAlign: 'right' }}>{b.val}</span>
                 </div>
@@ -181,17 +393,29 @@ export default function Dashboard() {
           </div>
 
           <div className="card card-pad">
-            <h2 className="card-title">System Status</h2>
-            <p className="card-sub" style={{ marginBottom: 14 }}>Runtime configuration and verification dependencies.</p>
+            <div className="spread" style={{ marginBottom: 12 }}>
+              <h2 className="card-title" style={{ margin: 0 }}>System &amp; Reference Status</h2>
+              <Link className="btn sm ghost" to="/settings">Settings</Link>
+            </div>
             {!health ? (
               <div className="skeleton" style={{ width: '70%' }} />
             ) : (
               <div className="kv">
-                <div className="k">API</div><div><span className={`pill ${statusTone(health.status)}`}>{health.status}</span></div>
-                <div className="k">Model provider</div><div>{health.model_provider?.configured_provider} <span className="muted">({health.model_provider?.mode})</span></div>
-                <div className="k">Model name</div><div className="mono">{health.model_provider?.model_name}</div>
-                <div className="k">ATT&amp;CK snapshot</div><div>{health.attack_snapshot?.loaded ? <span className="pill good">loaded</span> : <span className="pill warn">not loaded</span>} <span className="muted small">{health.attack_snapshot?.version}</span></div>
-                <div className="k">Auth</div><div>{health.auth_enabled ? 'enabled' : 'disabled (local mode)'}</div>
+                <div className="k">API</div>
+                <div><ScoreBadge kind="status" value={health.status} /></div>
+                <div className="k">Model provider</div>
+                <div>{health.model_provider?.configured_provider} <span className="muted">({health.model_provider?.mode})</span></div>
+                <div className="k">Default model</div>
+                <div className="mono small">{health.model_provider?.model_name}</div>
+                <div className="k">ATT&amp;CK snapshot</div>
+                <div>
+                  <span className={`pill ${health.attack_snapshot?.loaded ? 'good' : 'warn'}`}>
+                    {health.attack_snapshot?.loaded ? `${health.attack_snapshot?.technique_count ?? 0} active` : 'not loaded'}
+                  </span>{' '}
+                  <span className="muted small mono">{health.attack_snapshot?.version}</span>
+                </div>
+                <div className="k">Auth</div>
+                <div>{health.auth_enabled ? 'Enabled (CSRF + session)' : 'Local workspace mode'}</div>
               </div>
             )}
           </div>
