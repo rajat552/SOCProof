@@ -1,4 +1,4 @@
-﻿export type Verdict = 'PASS' | 'WARN' | 'FAIL'
+export type Verdict = 'PASS' | 'WARN' | 'FAIL'
 export type VerificationStatus = 'supported' | 'contradicted' | 'unsupported' | 'not_assessable' | 'out_of_scope'
 
 export type Analysis = {
@@ -412,6 +412,16 @@ export const api = {
     const res = await req<{ data: { user: AuthUser; csrf_token?: string } }>('/api/v1/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email: username, password }),
+    })
+    if (res?.data?.csrf_token) {
+      cachedCsrfToken = res.data.csrf_token
+    }
+    return res
+  },
+  register: async (email: string, displayName: string, password: string) => {
+    const res = await req<{ data: { user: AuthUser; csrf_token?: string } }>('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, display_name: displayName, password }),
     })
     if (res?.data?.csrf_token) {
       cachedCsrfToken = res.data.csrf_token
