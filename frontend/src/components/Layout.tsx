@@ -77,7 +77,7 @@ function inferStageFromPath(pathname: string): WorkflowStage | undefined {
 export function Layout({
   children,
   title = 'Security Investigation Verifier',
-  subtitle = 'Validate AI-generated SOC reports against ground-truth telemetry and pinned MITRE ATT&CK / ATLAS.',
+  subtitle = 'Check whether AI-generated security reports match real log evidence and MITRE ATT&CK.',
   navSections = DEFAULT_NAV_SECTIONS,
   activeStage,
   showWorkflow = true,
