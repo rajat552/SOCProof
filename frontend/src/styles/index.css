@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    SOCProof Design System — Cyber-Ops Dark & Executive Light Dual Theme
    WCAG AA contrast compliant across surfaces, badges, inputs, and telemetry.
    ========================================================================== */
@@ -6,49 +6,49 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #090f1c;
-  --bg-gradient: linear-gradient(180deg, #070c17 0%, #090f1c 55%, #0c1424 100%);
-  --bg-elevated: #0d1526;
-  --bg-soft: #111b2e;
-  --sidebar-bg: #080e1a;
-  --panel: #121c31;
-  --panel-2: #17233c;
-  --panel-hover: #1c2b48;
-  --line: #243352;
-  --line-soft: #1a263f;
+  --bg: #0c0c0e;
+  --bg-gradient: linear-gradient(180deg, #09090b 0%, #0c0c0e 55%, #111115 100%);
+  --bg-elevated: #121216;
+  --bg-soft: #16161b;
+  --sidebar-bg: #0e0e11;
+  --panel: #151519;
+  --panel-2: #1c1c22;
+  --panel-hover: #222229;
+  --line: #272730;
+  --line-soft: #1e1e26;
 
-  --text: #edf2fb;
-  --text-secondary: #c7d5ea;
-  --muted: #93a6c4;
+  --text: #f4f4f5;
+  --text-secondary: #d4d4d8;
+  --muted: #a1a1aa;
 
-  --accent: #5da9ff;
-  --accent-strong: #3d8bfd;
-  --accent-text: #06101f;
-  --accent-2: #4fd1c5;
-  --accent-glow: rgba(93, 169, 255, 0.14);
+  --accent: #3b82f6;
+  --accent-strong: #2563eb;
+  --accent-text: #ffffff;
+  --accent-2: #22c55e;
+  --accent-glow: rgba(59, 130, 246, 0.16);
 
-  --good: #34d399;
+  --good: #22c55e;
   --good-text: #86efac;
-  --good-bg: rgba(52, 211, 153, 0.12);
-  --good-border: rgba(52, 211, 153, 0.34);
+  --good-bg: rgba(34, 197, 94, 0.12);
+  --good-border: rgba(34, 197, 94, 0.34);
 
-  --bad: #f87171;
-  --bad-text: #fecaca;
-  --bad-bg: rgba(248, 113, 113, 0.13);
-  --bad-border: rgba(248, 113, 113, 0.34);
+  --bad: #ef4444;
+  --bad-text: #fca5a5;
+  --bad-bg: rgba(239, 68, 68, 0.13);
+  --bad-border: rgba(239, 68, 68, 0.34);
 
-  --warn: #fbbf24;
+  --warn: #f59e0b;
   --warn-text: #fde68a;
-  --warn-bg: rgba(251, 191, 36, 0.12);
-  --warn-border: rgba(251, 191, 36, 0.34);
+  --warn-bg: rgba(245, 158, 11, 0.12);
+  --warn-border: rgba(245, 158, 11, 0.34);
 
-  --info-text: #bfdbfe;
+  --info-text: #93c5fd;
   --info-bg: rgba(59, 130, 246, 0.13);
-  --info-border: rgba(93, 169, 255, 0.36);
+  --info-border: rgba(59, 130, 246, 0.36);
 
-  --neutral-text: #cbd5e1;
-  --neutral-bg: rgba(148, 163, 184, 0.12);
-  --neutral-border: rgba(148, 163, 184, 0.28);
+  --neutral-text: #d4d4d8;
+  --neutral-bg: rgba(161, 161, 170, 0.12);
+  --neutral-border: rgba(161, 161, 170, 0.28);
 
   --trail-text: #e9d5ff;
   --trail-bg: rgba(168, 85, 247, 0.15);
@@ -58,36 +58,36 @@
   --atlas-bg: rgba(20, 184, 166, 0.14);
   --atlas-border: rgba(45, 212, 191, 0.36);
 
-  --btn-bg: #182642;
-  --btn-hover: #213458;
-  --btn-border: #314975;
-  --btn-danger-bg: #2b151a;
-  --btn-danger-border: #78323b;
-  --btn-danger-text: #fecaca;
+  --btn-bg: #1e1e25;
+  --btn-hover: #272730;
+  --btn-border: #32323e;
+  --btn-danger-bg: #2a1416;
+  --btn-danger-border: #7f2930;
+  --btn-danger-text: #fca5a5;
 
-  --input-bg: #0c1424;
-  --input-border: #2c3f63;
-  --code-bg: #0a111f;
-  --code-text: #dbe7f8;
-  --backdrop: rgba(4, 8, 16, 0.72);
-  --skeleton-a: #152138;
-  --skeleton-b: #1e2e4c;
+  --input-bg: #101014;
+  --input-border: #2e2e38;
+  --code-bg: #0a0a0d;
+  --code-text: #e4e4e7;
+  --backdrop: rgba(0, 0, 0, 0.76);
+  --skeleton-a: #18181d;
+  --skeleton-b: #23232b;
 
-  --diff-add-bg: rgba(52, 211, 153, 0.13);
-  --diff-add-border: rgba(52, 211, 153, 0.38);
-  --diff-add-text: #a7f3d0;
-  --diff-del-bg: rgba(248, 113, 113, 0.13);
-  --diff-del-border: rgba(248, 113, 113, 0.38);
-  --diff-del-text: #fecaca;
+  --diff-add-bg: rgba(34, 197, 94, 0.13);
+  --diff-add-border: rgba(34, 197, 94, 0.38);
+  --diff-add-text: #86efac;
+  --diff-del-bg: rgba(239, 68, 68, 0.13);
+  --diff-del-border: rgba(239, 68, 68, 0.38);
+  --diff-del-text: #fca5a5;
 
-  --heatmap-0: #111a2d;
-  --heatmap-1: #16314d;
-  --heatmap-2: #1d4d6e;
+  --heatmap-0: #141418;
+  --heatmap-1: #172554;
+  --heatmap-2: #1d4ed8;
   --heatmap-3: #b45309;
   --heatmap-4: #991b1b;
 
-  --shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
-  --shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.48);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 18px 46px rgba(0, 0, 0, 0.65);
   --radius: 12px;
   --radius-sm: 8px;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -1651,5 +1651,100 @@ tr:hover td {
 
   a {
     text-decoration: underline;
+  }
+}
+
+/* ==========================================================================
+   Mobile Bottom Navigation & Enhanced Responsive Rules
+   ========================================================================== */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .content {
+    padding: 16px 14px 86px 14px !important;
+  }
+
+  .topbar {
+    padding: 12px 14px !important;
+    gap: 10px !important;
+  }
+
+  .topbar-right {
+    gap: 8px !important;
+  }
+
+  .kpi-grid,
+  .grid-2,
+  .grid-3,
+  .grid-4,
+  .split,
+  .proof-inspector,
+  .form-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .workflow-bar {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    padding: 10px 14px !important;
+  }
+
+  .card {
+    padding: 14px !important;
+    border-radius: 14px !important;
+  }
+
+  .table-wrap,
+  .comparison-matrix-wrap {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    background: var(--sidebar-bg);
+    border-top: 1px solid var(--line);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
+    backdrop-filter: blur(12px);
+  }
+
+  .mobile-bottom-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 4px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    background: transparent;
+    border: none;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+
+  .mobile-bottom-item.active {
+    color: var(--accent);
+    background: var(--accent-glow);
+  }
+
+  .mobile-bottom-item:hover {
+    color: var(--text);
+  }
+
+  .mobile-bottom-icon {
+    font-size: 15px;
+    line-height: 1;
   }
 }
