@@ -26,8 +26,12 @@ export default function App() {
   const [health, setHealth] = useState<any>(null)
   const [auth, setAuth] = useState<AuthStatusResponse | null>(null)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [username, setUsername] = useState('')
+  const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [loginError, setLoginError] = useState('')
   const [loggingIn, setLoggingIn] = useState(false)
 
@@ -58,14 +62,39 @@ export default function App() {
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
     setLoginError('')
+    if (!username.trim()) {
+      setLoginError('Please enter your email address.')
+      return
+    }
+    if (authMode === 'signup') {
+      if (!displayName.trim()) {
+        setLoginError('Please enter your name.')
+        return
+      }
+      if (password.length < 8) {
+        setLoginError('Password must be at least 8 characters long.')
+        return
+      }
+      if (password !== confirmPassword) {
+        setLoginError('Passwords do not match.')
+        return
+      }
+    }
     setLoggingIn(true)
     try {
-      await api.login(username.trim(), password)
+      if (authMode === 'signup') {
+        await api.register(username.trim(), displayName.trim(), password)
+        await api.login(username.trim(), password)
+      } else {
+        await api.login(username.trim(), password)
+      }
       setPassword('')
+      setConfirmPassword('')
+      setDisplayName('')
       setLoginOpen(false)
       await refreshSystemStatus()
     } catch (err: any) {
-      setLoginError(err?.message || 'Sign-in failed.')
+      setLoginError(err?.message || (authMode === 'signup' ? 'Sign-up failed.' : 'Sign-in failed.'))
     } finally {
       setLoggingIn(false)
     }
@@ -79,8 +108,8 @@ export default function App() {
     }
   }
 
-  const headerActions = auth?.auth_enabled ? (
-    auth.authenticated && auth.user ? (
+  const isRealUser = Boolean(auth?.authenticated && auth?.user && auth.user.id !== 'local-analyst')
+  const headerActions = isRealUser && auth?.user ? (
       <div className="row" style={{ gap: 8 }}>
         <span className="pill info" title={`Signed in as ${auth.user.email} (${auth.user.role})`}>
           {auth.user.display_name || auth.user.email}
@@ -90,11 +119,31 @@ export default function App() {
         </button>
       </div>
     ) : (
-      <button type="button" className="btn sm primary" onClick={() => setLoginOpen(true)}>
-        Sign in
-      </button>
+      <div className="row" style={{ gap: 8 }}>
+        <button
+          type="button"
+          className="btn sm ghost"
+          onClick={() => {
+            setAuthMode('signup')
+            setLoginError('')
+            setLoginOpen(true)
+          }}
+        >
+          Sign up
+        </button>
+        <button
+          type="button"
+          className="btn sm primary"
+          onClick={() => {
+            setAuthMode('signin')
+            setLoginError('')
+            setLoginOpen(true)
+          }}
+        >
+          Sign in
+        </button>
+      </div>
     )
-  ) : null
 
   return (
     <>
@@ -138,48 +187,118 @@ export default function App() {
             <div className="spread" style={{ marginBottom: 12 }}>
               <div>
                 <h2 id="login-modal-title" className="section-title" style={{ margin: 0 }}>
-                  SOCProof Workspace Sign-In
+                  {authMode === 'signin' ? 'Sign in to SOCProof' : 'Create your SOCProof account'}
                 </h2>
                 <p className="card-sub">
-                  {authRequiredGate
-                    ? 'Authentication is enabled on this server. Sign in to access analyses and stress-tests.'
-                    : 'Sign in with your analyst credentials.'}
+                  {authMode === 'signin'
+                    ? 'Enter your email and password to access your workspace.'
+                    : 'Register a new analyst account to save analyses and run tests.'}
                 </p>
               </div>
               {!authRequiredGate && (
-                <button type="button" className="btn sm ghost" onClick={() => setLoginOpen(false)} aria-label="Close sign-in dialog">
+                <button type="button" className="btn sm ghost" onClick={() => setLoginOpen(false)} aria-label="Close authentication dialog">
                   ✕
                 </button>
               )}
             </div>
 
+            <div className="tabs" role="tablist" aria-label="Authentication mode" style={{ marginBottom: 14 }}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMode === 'signin'}
+                className={`tab ${authMode === 'signin' ? 'active' : ''}`}
+                onClick={() => {
+                  setAuthMode('signin')
+                  setLoginError('')
+                }}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMode === 'signup'}
+                className={`tab ${authMode === 'signup' ? 'active' : ''}`}
+                onClick={() => {
+                  setAuthMode('signup')
+                  setLoginError('')
+                }}
+              >
+                Create account
+              </button>
+            </div>
+
             <form onSubmit={handleLogin}>
+              {authMode === 'signup' && (
+                <div className="field">
+                  <label htmlFor="signup-name">Full Name</label>
+                  <input
+                    id="signup-name"
+                    type="text"
+                    className="input"
+                    autoComplete="name"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Alex Rivera"
+                    required
+                  />
+                </div>
+              )}
+
               <div className="field">
-                <label htmlFor="login-email">Email / Username</label>
+                <label htmlFor="login-email">Email</label>
                 <input
                   id="login-email"
-                  type="text"
+                  type="email"
                   className="input"
-                  autoComplete="username"
+                  autoComplete="email"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="analyst@socproof.local"
                   required
                 />
               </div>
+
               <div className="field">
-                <label htmlFor="login-password">Password</label>
+                <div className="spread">
+                  <label htmlFor="login-password">Password</label>
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
                 <input
                   id="login-password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   className="input"
-                  autoComplete="current-password"
+                  autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder={authMode === 'signup' ? 'At least 8 characters' : '••••••••'}
                   required
                 />
               </div>
+
+              {authMode === 'signup' && (
+                <div className="field">
+                  <label htmlFor="signup-confirm">Confirm Password</label>
+                  <input
+                    id="signup-confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    className="input"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your password"
+                    required
+                  />
+                </div>
+              )}
 
               {loginError && (
                 <div className="notice bad" style={{ marginBottom: 12 }}>
@@ -194,7 +313,13 @@ export default function App() {
                   </button>
                 )}
                 <button type="submit" className="btn primary" disabled={loggingIn}>
-                  {loggingIn ? 'Signing in...' : 'Sign in'}
+                  {loggingIn
+                    ? authMode === 'signup'
+                      ? 'Creating account...'
+                      : 'Signing in...'
+                    : authMode === 'signup'
+                      ? 'Create account'
+                      : 'Sign in'}
                 </button>
               </div>
             </form>
