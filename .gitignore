@@ -34,3 +34,7 @@ _tmp_*
 _s_*.txt
 _sel*.txt
 *.log
+
+/docs
+SOCProof_Antigravity_Implementation_and_Verification_Prompt.md
+workflows.md
