@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 import asyncio
 import email.utils
 import json
@@ -63,7 +63,7 @@ PROVIDER_PRESETS: dict[str, dict[str, Any]] = {
         "provider": "groq",
         "label": "Groq Cloud",
         "default_base_url": "https://api.groq.com/openai/v1",
-        "default_model": "llama-3.3-70b-versatile",
+        "default_model": "openai/gpt-oss-20b",
         "env_key": "GROQ_API_KEY",
         "requires_api_key": True,
         "models": [
