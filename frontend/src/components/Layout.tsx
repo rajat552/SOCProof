@@ -260,6 +260,34 @@ export function Layout({
         )}
 
         <div className="content">{children}</div>
+
+        <nav className="mobile-bottom-nav no-print" aria-label="Mobile quick navigation">
+          <NavLink to="/" end className={({ isActive }) => `mobile-bottom-item ${isActive ? 'active' : ''}`}>
+            <span className="mobile-bottom-icon" aria-hidden="true">◎</span>
+            <span>Overview</span>
+          </NavLink>
+          <NavLink to="/analyses/new" className={({ isActive }) => `mobile-bottom-item ${isActive ? 'active' : ''}`}>
+            <span className="mobile-bottom-icon" aria-hidden="true">＋</span>
+            <span>New</span>
+          </NavLink>
+          <NavLink to="/adversary" className={({ isActive }) => `mobile-bottom-item ${isActive ? 'active' : ''}`}>
+            <span className="mobile-bottom-icon" aria-hidden="true">⚡</span>
+            <span>Adversary</span>
+          </NavLink>
+          <NavLink to="/benchmarks" className={({ isActive }) => `mobile-bottom-item ${isActive ? 'active' : ''}`}>
+            <span className="mobile-bottom-icon" aria-hidden="true">▤</span>
+            <span>Benchmarks</span>
+          </NavLink>
+          <button
+            type="button"
+            className="mobile-bottom-item"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label="Open full navigation menu"
+          >
+            <span className="mobile-bottom-icon" aria-hidden="true">☰</span>
+            <span>Menu</span>
+          </button>
+        </nav>
       </main>
     </div>
   )
