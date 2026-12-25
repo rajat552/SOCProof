@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import Layout, { type WorkflowStage } from './components/Layout'
 import { api, type AuthStatusResponse } from './lib/api'
@@ -10,6 +10,7 @@ import AdversaryLab from './pages/AdversaryLab'
 import Benchmarks from './pages/Benchmarks'
 import BenchmarkDetail from './pages/BenchmarkDetail'
 import Datasets from './pages/Datasets'
+import NotFound from './pages/NotFound'
 import References from './pages/References'
 import Settings from './pages/Settings'
 
@@ -115,7 +116,7 @@ export default function App() {
           <Route path="/datasets" element={<Datasets />} />
           <Route path="/references" element={<References />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="*" element={<Dashboard />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Layout>
 
