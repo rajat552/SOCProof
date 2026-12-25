@@ -43,8 +43,8 @@ export default function App() {
     return () => window.clearInterval(timer)
   }, [refreshSystemStatus])
 
-  const authRequiredGate = Boolean(auth?.auth_enabled && !auth?.authenticated)
-  const showLoginModal = authRequiredGate || loginOpen
+  const authRequiredGate = false
+  const showLoginModal = loginOpen
 
   useEffect(() => {
     if (!loginOpen || authRequiredGate) return
