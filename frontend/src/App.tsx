@@ -168,6 +168,30 @@ export default function App() {
         auth={auth}
         headerActions={headerActions}
       >
+        <div style={{ marginBottom: auth?.auth_enabled && !isRealUser ? 0 : undefined }}>
+          {auth?.auth_enabled && !isRealUser && (
+            <div className="notice info spread no-print" style={{ marginBottom: 16 }}>
+              <div>
+                <strong>Authentication is enabled on this workspace.</strong> Sign in or create an account to view saved benchmarks and run live verifications.
+              </div>
+              <div className="row" style={{ gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn sm primary"
+                  onClick={() => {
+                    setAuthMode('signin')
+                    setUsername('demo@socproof.local')
+                    setPassword('socproof-demo-2026')
+                    setLoginError('')
+                    setLoginOpen(true)
+                  }}
+                >
+                  Demo Sign-In
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/analyses/new" element={<NewAnalysis />} />
@@ -321,21 +345,38 @@ export default function App() {
                 </div>
               )}
 
-              <div className="row" style={{ justifyContent: 'flex-end' }}>
-                {!authRequiredGate && (
-                  <button type="button" className="btn ghost" onClick={() => setLoginOpen(false)}>
-                    Cancel
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                {authMode === 'signin' ? (
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={() => {
+                      setUsername('demo@socproof.local')
+                      setPassword('socproof-demo-2026')
+                      setLoginError('')
+                    }}
+                  >
+                    Fill Demo Account
                   </button>
+                ) : (
+                  <span />
                 )}
-                <button type="submit" className="btn primary" disabled={loggingIn}>
-                  {loggingIn
-                    ? authMode === 'signup'
-                      ? 'Creating account...'
-                      : 'Signing in...'
-                    : authMode === 'signup'
-                      ? 'Create account'
-                      : 'Sign in'}
-                </button>
+                <div className="row" style={{ gap: 8 }}>
+                  {!authRequiredGate && (
+                    <button type="button" className="btn ghost" onClick={() => setLoginOpen(false)}>
+                      Cancel
+                    </button>
+                  )}
+                  <button type="submit" className="btn primary" disabled={loggingIn}>
+                    {loggingIn
+                      ? authMode === 'signup'
+                        ? 'Creating account...'
+                        : 'Signing in...'
+                      : authMode === 'signup'
+                        ? 'Create account'
+                        : 'Sign in'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
