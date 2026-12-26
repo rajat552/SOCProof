@@ -358,6 +358,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  createRegressionCase: (findingId: string) =>
+    req<{ data: { case_id: string; case_key: string; suite_id: string; suite_name: string } }>(
+      `/api/v1/findings/${encodeURIComponent(findingId)}/regression-case`,
+      { method: 'POST' },
+    ),
 
   // Benchmarks
   listSuites: () => req<{ data: any[] }>('/api/v1/benchmarks/suites'),
