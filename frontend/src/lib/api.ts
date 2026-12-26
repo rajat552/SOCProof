@@ -227,7 +227,10 @@ export type AttackTechniqueHit = {
 const BASE = import.meta.env.VITE_API_BASE || ''
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-let cachedCsrfToken: string | null = null
+let cachedCsrfToken: string | null =
+  typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('socproof_csrf_tok') : null
+let cachedSessionToken: string | null =
+  typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('socproof_session_tok') : null
 
 function readCookie(name: string): string | null {
   if (typeof document === 'undefined' || !document.cookie) return null
@@ -255,6 +258,9 @@ function buildHeaders(method: string, extraHeaders?: HeadersInit, isFormData = f
   if (!isFormData && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
+  if (cachedSessionToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${cachedSessionToken}`)
+  }
   if (STATE_CHANGING_METHODS.has(method.toUpperCase())) {
     const csrf = getCsrfToken()
     if (csrf && !headers.has('X-CSRF-Token')) {
@@ -269,12 +275,19 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData
   const headers = buildHeaders(method, init?.headers, isFormData)
 
-  const res = await fetch(BASE + path, {
-    ...init,
-    method,
-    credentials: 'include',
-    headers,
-  })
+  let res: Response
+  try {
+    res = await fetch(BASE + path, {
+      ...init,
+      method,
+      credentials: 'include',
+      headers,
+    })
+  } catch {
+    throw new Error(
+      'Cannot reach the backend server. Please ensure the backend is running (or wait 20–30s if the cloud server is waking up) and try again.',
+    )
+  }
   const text = await res.text()
   let data: any = null
   try {
@@ -409,12 +422,17 @@ export const api = {
   // Auth (new + backwards-compatible aliases)
   authStatus: () => req<{ data: AuthStatusResponse }>('/api/v1/auth/me'),
   login: async (username: string, password: string) => {
-    const res = await req<{ data: { user: AuthUser; csrf_token?: string } }>('/api/v1/auth/login', {
+    const res = await req<{ data: { user: AuthUser; csrf_token?: string; session_token?: string } }>('/api/v1/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email: username, password }),
     })
     if (res?.data?.csrf_token) {
       cachedCsrfToken = res.data.csrf_token
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('socproof_csrf_tok', res.data.csrf_token)
+    }
+    if (res?.data?.session_token) {
+      cachedSessionToken = res.data.session_token
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('socproof_session_tok', res.data.session_token)
     }
     return res
   },
@@ -433,6 +451,11 @@ export const api = {
       return await req<{ data: { logged_out: boolean } }>('/api/v1/auth/logout', { method: 'POST' })
     } finally {
       cachedCsrfToken = null
+      cachedSessionToken = null
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('socproof_csrf_tok')
+        sessionStorage.removeItem('socproof_session_tok')
+      }
     }
   },
   authMe: () => req<{ data: AuthStatusResponse }>('/api/v1/auth/me'),
