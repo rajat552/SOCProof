@@ -554,3 +554,77 @@ def review_finding(
     db.commit()
     db.refresh(f)
     return api_response({"id": f.id, "review_status": f.review_status, "reviewer_note": f.reviewer_note})
+
+
+@router.post("/findings/{finding_id}/regression-case")
+def create_regression_case_from_finding(
+    finding_id: str,
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_user_if_enabled),
+):
+    from backend.app.models.entities import BenchmarkSuite, BenchmarkCase
+    from backend.app.services.benchmarks import compute_suite_sha256
+
+    f = db.get(Finding, finding_id)
+    if not f:
+        raise HTTPException(status_code=404, detail="Finding not found.")
+    run = db.get(ModelRun, f.run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Model run not found.")
+    analysis = db.get(Analysis, run.analysis_id)
+    if not analysis:
+        raise HTTPException(status_code=404, detail="Analysis not found.")
+
+    suite_name = "SOCProof Analyst Regression Suite"
+    suite = db.execute(select(BenchmarkSuite).where(BenchmarkSuite.name == suite_name)).scalar_one_or_none()
+    if not suite:
+        suite = BenchmarkSuite(
+            name=suite_name,
+            version="v1",
+            description="Regression test cases promoted from analyst-reviewed verification findings.",
+            provenance_class="mixed",
+            frozen=False,
+        )
+        db.add(suite)
+        db.flush()
+
+    existing_count = len(db.execute(select(BenchmarkCase).where(BenchmarkCase.suite_id == suite.id)).scalars().all())
+    case_key = f"REG-{existing_count + 1:03d}"
+    case = BenchmarkCase(
+        suite_id=suite.id,
+        case_key=case_key,
+        title=f"Regression: {f.title[:180]}",
+        category=f.category,
+        provenance="natural",
+        case_kind="natural",
+        language=analysis.language or "en",
+        input_event=analysis.canonical_event or {"raw": analysis.raw_input},
+        injected_report=run.parsed_report if isinstance(run.parsed_report, dict) else None,
+        expected={
+            "should_flag": f.status != "supported",
+            "expected_any_of_categories": [f.category],
+            "provenance": "natural",
+            "category": f.category,
+            "source_finding_id": f.id,
+        },
+        notes=f"Promoted from finding {f.id} ({f.reason_code}) by {user.get('display_name', 'analyst')}.",
+    )
+    db.add(case)
+    db.flush()
+    all_cases = db.execute(select(BenchmarkCase).where(BenchmarkCase.suite_id == suite.id)).scalars().all()
+    suite.suite_sha256 = compute_suite_sha256(all_cases)
+    db.add(AuditEvent(
+        actor=user.get("display_name", "local-analyst"),
+        action="finding_promoted_to_regression",
+        entity_type="benchmark_case",
+        entity_id=case.id,
+        details={"finding_id": f.id, "suite_id": suite.id, "case_key": case_key},
+    ))
+    db.commit()
+    db.refresh(case)
+    return api_response({
+        "case_id": case.id,
+        "case_key": case.case_key,
+        "suite_id": suite.id,
+        "suite_name": suite.name,
+    })
