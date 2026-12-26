@@ -240,6 +240,11 @@ def test_full_analysis_run_remediate_compare_review_and_export(client: TestClien
     ok_rev = client.post(f"/api/v1/findings/{fid}/review", json={"review_status": "disputed", "reviewer_note": "Confirmed benign in context"})
     assert ok_rev.status_code == 200
 
+    # Promote reviewed finding to regression case
+    reg_res = client.post(f"/api/v1/findings/{fid}/regression-case")
+    assert reg_res.status_code == 200
+    assert reg_res.json()["data"]["case_key"].startswith("REG-")
+
     # Export JSON, CSV, Markdown (portable Repro Pack w/ SHA-256 digest & remediation)
     for fmt in ("json", "csv", "markdown"):
         exp = client.get(f"/api/v1/runs/{rem_run_id}/export?format={fmt}")
