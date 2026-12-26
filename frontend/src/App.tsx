@@ -192,7 +192,7 @@ export default function App() {
             </div>
           )}
         </div>
-        <Routes>
+        <Routes key={auth?.user?.id || (auth?.authenticated ? 'authed' : 'anon')}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/analyses/new" element={<NewAnalysis />} />
           <Route path="/analyses" element={<Analyses />} />
