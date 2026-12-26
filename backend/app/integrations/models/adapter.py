@@ -51,7 +51,7 @@ PROVIDER_PRESETS: dict[str, dict[str, Any]] = {
         "provider": "gemini",
         "label": "Google Gemini (OpenAI-Compatible)",
         "default_base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
-        "default_model": "gemini-2.5-flash",
+        "default_model": "gemini-3-flash-preview",
         "env_key": "GEMINI_API_KEY",
         "requires_api_key": True,
         "models": [
@@ -441,15 +441,18 @@ class OpenAICompatibleAdapter(ModelAdapter):
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        payload = {
+        max_out = max(settings.model_max_output_tokens, 4096) if self.provider == "gemini" else settings.model_max_output_tokens
+        payload: dict = {
             "model": self.model_name,
             "messages": [
                 {"role": "system", "content": system_msg},
                 {"role": "user", "content": prompt},
             ],
             "temperature": settings.model_temperature,
-            "max_tokens": settings.model_max_output_tokens,
+            "max_tokens": max_out,
         }
+        if self.provider in {"gemini", "openai", "groq"}:
+            payload["response_format"] = {"type": "json_object"}
 
         last_exc: Exception | None = None
         t0 = time.time()
