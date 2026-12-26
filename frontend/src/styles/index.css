@@ -1886,3 +1886,98 @@ tr:hover td {
     justify-content: center;
   }
 }
+
+/* ==========================================================================
+   Application Footer
+   ========================================================================== */
+.app-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  background: var(--bg-elevated);
+  padding: 22px 24px 18px 24px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.app-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 1400px;
+}
+
+.app-footer-brand {
+  max-width: 340px;
+}
+
+.app-footer-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.app-footer-desc {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.app-footer-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(120px, 1fr));
+  gap: 20px;
+}
+
+.app-footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app-footer-heading {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  margin-bottom: 2px;
+}
+
+.app-footer-col a {
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.app-footer-col a:hover,
+.app-footer-col a.active {
+  color: var(--accent);
+}
+
+.app-footer-bottom {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 768px) {
+  .app-footer {
+    padding: 18px 14px 86px 14px;
+  }
+
+  .app-footer-cols {
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-footer-cols {
+    grid-template-columns: 1fr;
+  }
+}
