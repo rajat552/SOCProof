@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ComparisonMatrix, { type ComparisonClaimDiff, type ComparisonMetricRow } from '../components/ComparisonMatrix'
 import ProofInspector from '../components/ProofInspector'
@@ -17,17 +17,17 @@ const PROVIDER_DEFAULTS: Record<string, { label: string; defaultModel: string; d
   },
   gemini: {
     label: 'Google Gemini (OpenAI-Compat)',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3-flash-preview',
     defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     local: false,
-    models: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+    models: ['gemini-3-flash-preview', 'gemini-2.5-pro'],
   },
   groq: {
     label: 'Groq Cloud',
-    defaultModel: 'llama-3.3-70b-versatile',
+    defaultModel: 'openai/gpt-oss-20b',
     defaultBaseUrl: 'https://api.groq.com/openai/v1',
     local: false,
-    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+    models: ['openai/gpt-oss-20b', 'qwen/qwen3.8-27b'],
   },
   openrouter: {
     label: 'OpenRouter',
@@ -144,6 +144,8 @@ export default function AnalysisDetail() {
   const [drawerFinding, setDrawerFinding] = useState<Finding | null>(null)
   const [reviewNote, setReviewNote] = useState('')
   const [savingReview, setSavingReview] = useState(false)
+  const [promotingCase, setPromotingCase] = useState(false)
+  const [promotedNotice, setPromotedNotice] = useState('')
 
   const load = useCallback(
     async (selectLatest = true) => {
@@ -1167,7 +1169,31 @@ export default function AnalysisDetail() {
               >
                 Dispute Finding
               </button>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={promotingCase}
+                onClick={async () => {
+                  setPromotingCase(true)
+                  setPromotedNotice('')
+                  try {
+                    const res = await api.createRegressionCase(drawerFinding.id)
+                    setPromotedNotice(`Saved ${res.data.case_key} to ${res.data.suite_name}.`)
+                  } catch (e: any) {
+                    setError(e?.message || 'Failed to save regression case.')
+                  } finally {
+                    setPromotingCase(false)
+                  }
+                }}
+              >
+                {promotingCase ? 'Saving...' : 'Save as Regression Case'}
+              </button>
             </div>
+            {promotedNotice && (
+              <div className="notice good" style={{ marginBottom: 12 }}>
+                {promotedNotice}
+              </div>
+            )}
 
             {(drawerFinding.reviews || []).length > 0 && (
               <div>
