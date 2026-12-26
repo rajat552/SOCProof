@@ -49,32 +49,46 @@ def create_user_session(db: Session, user: User) -> tuple[str, str, datetime]:
     return raw_token, csrf_token, expires_at
 
 
+def _local_fallback_user() -> dict:
+    return {
+        "id": "local-analyst",
+        "email": "local@socproof.invalid",
+        "display_name": "Local Analyst",
+        "role": "admin",
+        "auth_enabled": False,
+    }
+
+
+def _extract_session_token(request: Request) -> str | None:
+    cookie_tok = request.cookies.get(SESSION_COOKIE_NAME)
+    if cookie_tok:
+        return cookie_tok
+    auth_hdr = request.headers.get("Authorization") or ""
+    if auth_hdr.lower().startswith("bearer "):
+        tok = auth_hdr[7:].strip()
+        if tok:
+            return tok
+    return None
+
+
 def get_current_user_or_none(request: Request, db: Session) -> dict | None:
-    if not settings.auth_enabled:
-        return {
-            "id": "local-analyst",
-            "email": "local@socproof.invalid",
-            "display_name": "Local Analyst",
-            "role": "admin",
-            "auth_enabled": False,
-        }
-    raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+    raw_token = _extract_session_token(request)
     if not raw_token:
-        return None
+        return None if settings.auth_enabled else _local_fallback_user()
     sess = db.execute(
         select(UserSession).where(UserSession.session_hash == sha256_text(raw_token))
     ).scalar_one_or_none()
     if not sess or sess.revoked_at is not None:
-        return None
+        return None if settings.auth_enabled else _local_fallback_user()
     exp = sess.expires_at
     if exp.tzinfo is None:
         exp = exp.replace(tzinfo=timezone.utc)
     if exp < datetime.now(timezone.utc):
-        return None
+        return None if settings.auth_enabled else _local_fallback_user()
     user = db.get(User, sess.user_id)
     if not user or not user.is_active:
-        return None
-    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        return None if settings.auth_enabled else _local_fallback_user()
+    if settings.auth_enabled and request.method in ("POST", "PUT", "PATCH", "DELETE"):
         csrf_hdr = request.headers.get(CSRF_HEADER_NAME) or ""
         if not hmac.compare_digest(sha256_text(csrf_hdr), sess.csrf_token_hash):
             raise AppError("PERMISSION_DENIED", "Missing or invalid CSRF token.", status_code=403)
@@ -83,7 +97,7 @@ def get_current_user_or_none(request: Request, db: Session) -> dict | None:
         "email": user.email,
         "display_name": user.display_name,
         "role": user.role,
-        "auth_enabled": True,
+        "auth_enabled": settings.auth_enabled,
     }
 
 
