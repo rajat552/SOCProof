@@ -1,4 +1,4 @@
-﻿from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from .config import settings
 
@@ -63,6 +63,10 @@ def ensure_schema_columns() -> None:
         ],
         "jobs": [
             ("progress", "INTEGER DEFAULT 0"),
+        ],
+        "audit_events": [
+            ("prev_hash", "VARCHAR(64)"),
+            ("integrity_hash", "VARCHAR(64)"),
         ],
     }
     insp = inspect(engine)
