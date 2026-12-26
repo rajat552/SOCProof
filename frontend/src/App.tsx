@@ -82,11 +82,19 @@ export default function App() {
     }
     setLoggingIn(true)
     try {
+      let loginRes: any
       if (authMode === 'signup') {
         await api.register(username.trim(), displayName.trim(), password)
-        await api.login(username.trim(), password)
+        loginRes = await api.login(username.trim(), password)
       } else {
-        await api.login(username.trim(), password)
+        loginRes = await api.login(username.trim(), password)
+      }
+      if (loginRes?.data?.user) {
+        setAuth((prev) => ({
+          authenticated: true,
+          auth_enabled: Boolean(prev?.auth_enabled),
+          user: loginRes.data.user,
+        }))
       }
       setPassword('')
       setConfirmPassword('')
@@ -101,8 +109,15 @@ export default function App() {
   }
 
   async function handleLogout() {
+    setAuth((prev) => ({
+      authenticated: false,
+      auth_enabled: Boolean(prev?.auth_enabled),
+      user: null,
+    }))
     try {
       await api.logout()
+    } catch {
+      // Ignore network errors during logout; local session state is already cleared.
     } finally {
       await refreshSystemStatus()
     }
