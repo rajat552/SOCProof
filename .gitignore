@@ -35,7 +35,10 @@ _s_*.txt
 _sel*.txt
 *.log
 /audit
-/docs
+/docs/*
+!/docs/assets/
+!/docs/assets/screenshots/
+!/docs/assets/screenshots/*.png
 SOCProof_Antigravity_Implementation_and_Verification_Prompt.md
 workflows.md
 SOCProof_Master_Reference_Site_Audit_Feature_Parity_and_End_to_End_Implementation_Prompt.md
