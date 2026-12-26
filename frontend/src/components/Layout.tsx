@@ -35,7 +35,7 @@ export const DEFAULT_NAV_SECTIONS: NavSection[] = [
     items: [
       { to: '/', label: 'Overview', end: true },
       { to: '/analyses/new', label: 'New Analysis' },
-      { to: '/analyses', label: 'Analyses' },
+      { to: '/analyses', label: 'Analyses', end: true },
     ],
   },
   {
