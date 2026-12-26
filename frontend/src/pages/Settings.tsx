@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import ScoreBadge from '../components/ScoreBadge'
 import ThemeToggle from '../components/ThemeToggle'
 import { api, type ModelConnectionTestResult } from '../lib/api'
@@ -6,7 +6,7 @@ import { api, type ModelConnectionTestResult } from '../lib/api'
 const TEST_PROVIDER_PRESETS: Record<string, { defaultModel: string; defaultBaseUrl: string }> = {
   mock: { defaultModel: 'mock-soc-analyst-v1', defaultBaseUrl: '' },
   ollama: { defaultModel: 'llama3.1:8b', defaultBaseUrl: 'http://localhost:11434/v1' },
-  gemini: { defaultModel: 'gemini-2.5-flash', defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+  gemini: { defaultModel: 'gemini-3-flash-preview', defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai' },
   groq: { defaultModel: 'llama-3.3-70b-versatile', defaultBaseUrl: 'https://api.groq.com/openai/v1' },
   openrouter: { defaultModel: 'openai/gpt-4o-mini', defaultBaseUrl: 'https://openrouter.ai/api/v1' },
   openai: { defaultModel: 'gpt-4o-mini', defaultBaseUrl: 'https://api.openai.com/v1' },
