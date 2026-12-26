@@ -12,6 +12,7 @@ from backend.app.schemas.common import AuthLoginRequest, AuthRegisterRequest
 from backend.app.services.auth import (
     CSRF_COOKIE_NAME,
     SESSION_COOKIE_NAME,
+    _extract_session_token,
     create_user_session,
     get_current_user_or_none,
     hash_password,
@@ -66,31 +67,35 @@ def auth_login(payload: AuthLoginRequest, response: Response, db: Session = Depe
         raise AppError("AUTHENTICATION_REQUIRED", "Invalid email or password.", status_code=401)
     raw_token, csrf_token, expires_at = create_user_session(db, user)
     max_age = max(60, int((expires_at - datetime.now(timezone.utc)).total_seconds()))
+    is_prod = settings.app_env == "production" or settings.session_cookie_secure
+    cookie_samesite = "none" if is_prod else "lax"
+    cookie_secure = True if is_prod else False
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=raw_token,
         httponly=True,
-        samesite="lax",
-        secure=settings.session_cookie_secure,
+        samesite=cookie_samesite,
+        secure=cookie_secure,
         max_age=max_age,
     )
     response.set_cookie(
         key=CSRF_COOKIE_NAME,
         value=csrf_token,
         httponly=False,
-        samesite="lax",
-        secure=settings.session_cookie_secure,
+        samesite=cookie_samesite,
+        secure=cookie_secure,
         max_age=max_age,
     )
     return api_response({
         "user": {"id": user.id, "email": user.email, "display_name": user.display_name, "role": user.role},
         "csrf_token": csrf_token,
+        "session_token": raw_token,
     })
 
 
 @router.post("/auth/logout")
 def auth_logout(request: Request, response: Response, db: Session = Depends(get_db)):
-    raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+    raw_token = _extract_session_token(request)
     if raw_token:
         sess = db.execute(
             select(UserSession).where(UserSession.session_hash == sha256_text(raw_token))
