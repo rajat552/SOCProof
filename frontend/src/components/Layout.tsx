@@ -261,6 +261,40 @@ export function Layout({
 
         <div className="content">{children}</div>
 
+        <footer className="app-footer no-print" aria-label="Application footer">
+          <div className="app-footer-inner">
+            <div className="app-footer-brand">
+              <div className="app-footer-title">SOCProof</div>
+              <p className="app-footer-desc">
+                Evidence-first verification, adversarial stress-testing, and safe remediation review for GenAI SOC investigations.
+              </p>
+            </div>
+            <div className="app-footer-cols">
+              <div className="app-footer-col">
+                <div className="app-footer-heading">Workspace</div>
+                <NavLink to="/" end>Overview</NavLink>
+                <NavLink to="/analyses/new">New Analysis</NavLink>
+                <NavLink to="/analyses" end>Analyses</NavLink>
+              </div>
+              <div className="app-footer-col">
+                <div className="app-footer-heading">Evaluation</div>
+                <NavLink to="/adversary">Adversary Lab</NavLink>
+                <NavLink to="/benchmarks">Benchmarks</NavLink>
+                <NavLink to="/datasets">Datasets</NavLink>
+              </div>
+              <div className="app-footer-col">
+                <div className="app-footer-heading">Resources</div>
+                <NavLink to="/references">ATT&amp;CK Reference</NavLink>
+                <NavLink to="/settings">Settings</NavLink>
+                <a href="https://github.com/rajat552/SOCProof" target="_blank" rel="noreferrer">GitHub Repository</a>
+              </div>
+            </div>
+          </div>
+          <div className="app-footer-bottom">
+            <span>MITRE ATT&amp;CK v20.1 • MITRE ATLAS • Human-in-the-loop verification (no autonomous remediation)</span>
+          </div>
+        </footer>
+
         <nav className="mobile-bottom-nav no-print" aria-label="Mobile quick navigation">
           <NavLink to="/" end className={({ isActive }) => `mobile-bottom-item ${isActive ? 'active' : ''}`}>
             <span className="mobile-bottom-icon" aria-hidden="true">◎</span>
