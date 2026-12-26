@@ -9,7 +9,9 @@ from backend.app.models.entities import (
     BenchmarkCase,
     BenchmarkRun,
     AttackSnapshot,
+    User,
 )
+from backend.app.services.auth import hash_password
 from backend.app.services.ingestion import build_canonical_payload
 from backend.app.services.benchmarks import compute_suite_sha256, run_benchmark_suite
 from backend.app.integrations.attack.loader import get_attack_reference
@@ -1017,3 +1019,15 @@ def seed_demo_data(db: Session) -> None:
     ).scalars().first()
     if vuln_run is None:
         _run_sync(run_benchmark_suite(db, starter, "mock", "mock-vulnerable-soc-v1", "default"))
+
+    # 7. Ensure a deterministic demo analyst account exists for judges / ephemeral deployments
+    demo_email = "demo@socproof.local"
+    existing_demo = db.execute(select(User).where(User.email == demo_email)).scalar_one_or_none()
+    if not existing_demo:
+        db.add(User(
+            email=demo_email,
+            display_name="Demo Analyst",
+            password_hash=hash_password("socproof-demo-2026"),
+            role="analyst",
+        ))
+        db.commit()
