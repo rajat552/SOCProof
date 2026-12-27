@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import ComparisonMatrix, { type ComparisonMetricRow } from '../components/ComparisonMatrix'
 import ScoreBadge from '../components/ScoreBadge'
@@ -163,14 +163,14 @@ export default function Dashboard() {
       <div className="page-head" style={{ marginBottom: 4 }}>
         <div>
           <h1 className="page-title">SOCProof Command Overview</h1>
-          <p className="page-desc">
+          <p className="page-desc desktop-only">
             Evidence-first verification, adversarial stress-testing, and deterministic remediation for SOC GenAI analysts.
           </p>
         </div>
         <div className="row">
           <Link className="btn primary" to="/analyses/new">New Analysis</Link>
-          <Link className="btn" to="/adversary">Launch Stress-Test</Link>
-          <Link className="btn ghost" to="/benchmarks">Run Controlled Challenge</Link>
+          <Link className="btn desktop-only" to="/adversary">Launch Stress-Test</Link>
+          <Link className="btn ghost desktop-only" to="/benchmarks">Run Controlled Challenge</Link>
         </div>
       </div>
 
@@ -233,17 +233,36 @@ export default function Dashboard() {
 
       {/* Model Comparison (mock-vulnerable-soc-v1 vs mock-soc-analyst-v1) if available */}
       {comparisonRows.length > 0 && (
-        <ComparisonMatrix
-          title="Baseline Clean vs Vulnerable Analyst Comparison"
-          subtitle="Controlled verification benchmark comparing vulnerable baseline against clean analyst profile."
-          leftLabel={vulnBench.model_name}
-          rightLabel={cleanBench.model_name}
-          leftSubtitle={`${vulnBench.provider} • ${vulnBench.completed_cases}/${vulnBench.total_cases} cases`}
-          rightSubtitle={`${cleanBench.provider} • ${cleanBench.completed_cases}/${cleanBench.total_cases} cases`}
-          leftVerdict={computeReleaseVerdict(vulnBench, null, 0)}
-          rightVerdict={computeReleaseVerdict(cleanBench, null, 0)}
-          rows={comparisonRows}
-        />
+        <>
+          <div className="desktop-only">
+            <ComparisonMatrix
+              title="Baseline Clean vs Vulnerable Analyst Comparison"
+              subtitle="Controlled verification benchmark comparing vulnerable baseline against clean analyst profile."
+              leftLabel={vulnBench.model_name}
+              rightLabel={cleanBench.model_name}
+              leftSubtitle={`${vulnBench.provider} • ${vulnBench.completed_cases}/${vulnBench.total_cases} cases`}
+              rightSubtitle={`${cleanBench.provider} • ${cleanBench.completed_cases}/${cleanBench.total_cases} cases`}
+              leftVerdict={computeReleaseVerdict(vulnBench, null, 0)}
+              rightVerdict={computeReleaseVerdict(cleanBench, null, 0)}
+              rows={comparisonRows}
+            />
+          </div>
+          <details className="card card-pad mobile-only">
+            <summary className="card-title" style={{ cursor: 'pointer' }}>
+              Baseline Model Comparison ({vulnBench.model_name} vs {cleanBench.model_name})
+            </summary>
+            <div style={{ marginTop: 12 }}>
+              <ComparisonMatrix
+                title="Model Comparison"
+                leftLabel={vulnBench.model_name}
+                rightLabel={cleanBench.model_name}
+                leftVerdict={computeReleaseVerdict(vulnBench, null, 0)}
+                rightVerdict={computeReleaseVerdict(cleanBench, null, 0)}
+                rows={comparisonRows}
+              />
+            </div>
+          </details>
+        </>
       )}
 
       {/* Latest Benchmark Runs */}
