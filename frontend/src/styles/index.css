@@ -1964,9 +1964,27 @@ tr:hover td {
   color: var(--muted);
 }
 
+.mobile-only {
+  display: none;
+}
+
 @media (max-width: 768px) {
+  .mobile-only {
+    display: block !important;
+  }
+
+  .desktop-only,
+  .desktop-only-grid,
+  .workflow-bar {
+    display: none !important;
+  }
+
+  .app-footer-desc {
+    font-size: 12px;
+  }
+
   .app-footer {
-    padding: 18px 14px 86px 14px;
+    padding: 14px 14px 82px 14px;
   }
 
   .app-footer-cols {
