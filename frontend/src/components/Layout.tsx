@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { api, type AuthStatusResponse } from '../lib/api'
 import { ThemeToggle } from './ThemeToggle'
+import BrandLogo from './BrandLogo'
 
 export type NavItem = {
   to: string
@@ -139,18 +140,7 @@ export function Layout({
         aria-label="Primary Navigation"
       >
         <div className="spread">
-          <div className="brand">
-            <div className="brand-mark" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <path d="M12 2L4 5.5v6.2c0 5.3 3.4 10.1 8 11.3 4.6-1.2 8-6 8-11.3V5.5L12 2z" />
-                <polyline points="8.5 12.2 11 14.7 15.8 9.8" />
-              </svg>
-            </div>
-            <div>
-              <div className="brand-name">SOCProof</div>
-              <div className="brand-sub">Evidence-first AI verification</div>
-            </div>
-          </div>
+          <BrandLogo variant="full" size={34} />
           {mobileOpen && (
             <button
               type="button"
@@ -219,15 +209,15 @@ export function Layout({
             </button>
             <div>
               <div className="topbar-title">{title}</div>
-              <div className="topbar-sub">{subtitle}</div>
+              <div className="topbar-sub desktop-only">{subtitle}</div>
             </div>
           </div>
 
           <div className="topbar-actions no-print">
             {headerActions}
-            <ThemeToggle />
+            <ThemeToggle compact />
             <span
-              className={mode === 'live' ? 'provenance-live' : 'provenance-sim'}
+              className={`${mode === 'live' ? 'provenance-live' : 'provenance-sim'} desktop-only`}
               title={mode === 'live' ? `Connected to live provider: ${modelName}` : 'Deterministic local mock mode'}
             >
               {mode === 'live' ? `LIVE PROVIDER (${modelName})` : 'SIMULATED MODE — NOT A LIVE MODEL'}
@@ -264,12 +254,12 @@ export function Layout({
         <footer className="app-footer no-print" aria-label="Application footer">
           <div className="app-footer-inner">
             <div className="app-footer-brand">
-              <div className="app-footer-title">SOCProof</div>
+              <BrandLogo variant="compact" size={26} />
               <p className="app-footer-desc">
                 Evidence-first verification, adversarial stress-testing, and safe remediation review for GenAI SOC investigations.
               </p>
             </div>
-            <div className="app-footer-cols">
+            <div className="app-footer-cols desktop-only-grid">
               <div className="app-footer-col">
                 <div className="app-footer-heading">Workspace</div>
                 <NavLink to="/" end>Overview</NavLink>
