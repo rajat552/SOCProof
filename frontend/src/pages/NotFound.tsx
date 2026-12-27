@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { BrandMark } from '../components/BrandLogo'
 
 export default function NotFound() {
   const location = useLocation()
@@ -16,23 +17,7 @@ export default function NotFound() {
     <section className="not-found-wrap" aria-labelledby="not-found-heading">
       <div className="card not-found-card">
         <div className="not-found-visual" aria-hidden="true">
-          <svg
-            width="64"
-            height="64"
-            viewBox="0 0 64 64"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="not-found-shield"
-          >
-            <path
-              d="M32 6L54 14V30C54 44.2 44.6 55.8 32 59C19.4 55.8 10 44.2 10 30V14L32 6Z"
-              stroke="var(--accent)"
-              strokeWidth="2.5"
-              fill="var(--accent-glow)"
-            />
-            <circle cx="32" cy="31" r="11" stroke="var(--bad)" strokeWidth="2" strokeDasharray="3 3" />
-            <path d="M27.5 26.5L36.5 35.5M36.5 26.5L27.5 35.5" stroke="var(--bad)" strokeWidth="2.4" strokeLinecap="round" />
-          </svg>
+          <BrandMark size={56} />
         </div>
 
         <div className="not-found-code" aria-label="Error 404">
