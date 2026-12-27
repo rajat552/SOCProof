@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import Layout, { type WorkflowStage } from './components/Layout'
+import { BrandMark } from './components/BrandLogo'
 import { api, type AuthStatusResponse } from './lib/api'
 import Dashboard from './pages/Dashboard'
 import NewAnalysis from './pages/NewAnalysis'
@@ -224,15 +225,18 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="spread" style={{ marginBottom: 12 }}>
-              <div>
-                <h2 id="login-modal-title" className="section-title" style={{ margin: 0 }}>
-                  {authMode === 'signin' ? 'Sign in to SOCProof' : 'Create your SOCProof account'}
-                </h2>
-                <p className="card-sub">
-                  {authMode === 'signin'
-                    ? 'Enter your email and password to access your workspace.'
-                    : 'Register a new analyst account to save analyses and run tests.'}
-                </p>
+              <div className="row" style={{ gap: 10, alignItems: 'center' }}>
+                <BrandMark size={30} />
+                <div>
+                  <h2 id="login-modal-title" className="section-title" style={{ margin: 0 }}>
+                    {authMode === 'signin' ? 'Sign in to SOCProof' : 'Create your SOCProof account'}
+                  </h2>
+                  <p className="card-sub">
+                    {authMode === 'signin'
+                      ? 'Enter your email and password to access your workspace.'
+                      : 'Register a new analyst account to save analyses and run tests.'}
+                  </p>
+                </div>
               </div>
               {!authRequiredGate && (
                 <button type="button" className="btn sm ghost" onClick={() => setLoginOpen(false)} aria-label="Close authentication dialog">
